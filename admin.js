@@ -45,6 +45,7 @@
         '<div class="card"><span class="m">Chờ xác nhận phí</span><b style="color:var(--warn)">' + o.claimed + '</b><span class="m">hội viên báo đã chuyển</span></div>' +
         '<div class="card"><span class="m">Chờ duyệt bài</span><b>' + o.pending + '</b><span class="m">' + o.events + ' sự kiện sắp tới</span></div></div>' +
         '<div class="row" style="gap:8px;margin-bottom:10px"><button class="btn y" style="flex:1" data-a="admNewMember">+ Thêm hội viên</button><button class="btn" style="flex:1" data-a="admNewEvent">+ Tạo sự kiện</button></div>' +
+        tile('#admposts', 'book', 'Bài viết, hình ảnh &amp; video', 'Viết tin tức, đăng album ảnh, gắn link video lên trang web') +
         tile('#admann', 'bell', 'Thông báo', 'Gửi tin chung hoặc nội bộ BĐH; xem ai đã nhận, đã đọc') +
         tile('#admroles', 'star', 'Phân quyền', A().C.super ? 'Cấp quyền Quản trị, Thành viên BĐH' : 'Thành viên BĐH ↔ Hội viên') +
         tile('#admmembers', 'users', 'Hội viên &amp; tài khoản', 'Tạo tài khoản, gửi link kích hoạt, nhập từ Excel') +
@@ -56,6 +57,139 @@
       A().paint(html, 'admin');
     }).catch(A().fail);
   }
+
+  /* ---------- bài viết, hình ảnh, video ---------- */
+  var PTYPE = { news: ['Tin tức', 'book'], activity: ['Album', 'star'], video: ['Video', 'fire'] };
+  function postsList() {
+    A().loading('admin');
+    A().api('admin/content/posts').then(function (list) {
+      T.posts = {}; list.forEach(function (p) { T.posts[p.id] = p; });
+      var f = T.postF || '';
+      var rows = list.filter(function (p) { return !f || (f === 'draft' ? p.status === 'draft' : p.type === f); });
+      var cnt = function (k) { return list.filter(function (p) { return k === 'draft' ? p.status === 'draft' : p.type === k; }).length; };
+      var html = head('Bài viết & hình ảnh', list.length + ' bài trên trang web', '#admin') + '<div class="pad">' +
+        '<div class="newbar">' + [['news', 'Viết tin tức', 'Bài viết có ảnh bìa'], ['activity', 'Đăng album ảnh', 'Nhiều ảnh một hoạt động'], ['video', 'Đăng video', 'Dán link YouTube, Facebook']].map(function (x) {
+          return '<button class="card nb" data-a="admNewPost" data-v="' + x[0] + '">' + A().ic(PTYPE[x[0]][1]) + '<span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></button>';
+        }).join('') + '</div>' +
+        '<div class="chips" style="margin:4px 0 12px">' + [['', 'Tất cả (' + list.length + ')'], ['news', 'Tin tức (' + cnt('news') + ')'], ['activity', 'Album ảnh (' + cnt('activity') + ')'], ['video', 'Video (' + cnt('video') + ')'], ['draft', 'Bản nháp (' + cnt('draft') + ')']].map(function (x) { return '<button class="chip" data-a="admPostF" data-v="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        (rows.length ? '<div class="plist">' + rows.map(function (p) {
+          var v = p.video && A().embed(p.video), th = p.image || (p.gallery[0] && p.gallery[0].url) || (v && v.thumb) || '';
+          return '<a class="card prow2" href="#admpost-' + p.id + '"><span class="th"' + (th ? ' style="background-image:url(' + A().url(th.indexOf('http') === 0 ? th : location.origin + th) + ')"' : '') + '>' + (th ? '' : A().ic(PTYPE[p.type][1])) + (v ? '<i class="play" aria-hidden="true"></i>' : '') + '</span>' +
+            '<span class="pi"><span class="t">' + e(p.title) + '</span><span class="m">' + PTYPE[p.type][0] + ' · ' + e((p.date || '').split('-').reverse().join('/')) + (p.gallery.length ? ' · ' + p.gallery.length + ' ảnh' : '') + (v ? ' · video ' + v.name : '') + '</span>' +
+            (p.status === 'draft' ? pill('Bản nháp', 'warn') : pill('Đã đăng', 'ok')) + '</span></a>';
+        }).join('') + '</div>' : '<div class="card"><p class="empty">Chưa có bài nào. Bấm một nút ở trên để bắt đầu.</p></div>') + '</div>';
+      A().paint(html, 'admin');
+    }).catch(A().fail);
+  }
+  function postEditor(id) {
+    var go = function () {
+      var p = id ? T.posts[id] : null;
+      if (id && !p) { location.hash = 'admposts'; return; }
+      p = p || { type: T.newType || 'news', title: '', excerpt: '', content: '', date: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), status: 'publish', video: '', image: '', gallery: [] };
+      T.ed = { id: id || 0, type: p.type, cover: null, coverUrl: p.image || '', removeCover: false, gal: [], rm: [], old: p.gallery.slice(), busy: 0 };
+      var html = head(id ? 'Sửa bài' : 'Bài mới', id ? e(p.title) : 'Viết bài, đăng ảnh, gắn video', '#admposts') + '<div class="pad"><form class="ed fld" data-form="admPost" novalidate>' +
+        '<div class="ed-main"><div class="card">' +
+        '<label>Loại bài</label><div class="seg" role="radiogroup">' + Object.keys(PTYPE).map(function (k) { return '<button type="button" role="radio" data-a="admPType" data-v="' + k + '" aria-checked="' + (p.type === k) + '">' + A().ic(PTYPE[k][1]) + PTYPE[k][0] + '</button>'; }).join('') + '</div>' +
+        '<label for="pt">Tiêu đề *</label><input id="pt" name="title" maxlength="200" required value="' + e(p.title) + '" placeholder="VD: Cà phê kết nối tháng 12">' +
+        '<label for="px">Tóm tắt ngắn <span class="m">(hiện dưới tiêu đề ở trang chủ)</span></label><textarea id="px" name="excerpt" rows="2" maxlength="400">' + e(p.excerpt) + '</textarea>' +
+        '<label for="pc">Nội dung</label><div class="tb" role="toolbar" aria-label="Định dạng"><button type="button" data-a="admFmt" data-v="h">Tiêu đề mục</button><button type="button" data-a="admFmt" data-v="b"><b>Đậm</b></button><button type="button" data-a="admFmt" data-v="li">• Danh sách</button></div>' +
+        '<textarea id="pc" name="content" rows="12" placeholder="Viết nội dung bài. Để trống một dòng giữa các đoạn.">' + e(p.content) + '</textarea>' +
+        '<div class="m">Mẹo: dòng bắt đầu bằng “## ” là tiêu đề mục, “- ” là gạch đầu dòng, **chữ** là chữ đậm. Dán link web sẽ tự thành đường dẫn.</div></div>' +
+        '<div class="card"><div class="sec">Thư viện ảnh <span class="m" id="gcount"></span></div><p class="m" style="margin:0 0 8px">Chọn nhiều ảnh một lúc. Ảnh được thu nhỏ và nén ngay trên máy (cạnh dài 1600px) nên tải lên nhanh, vẫn nét khi xem.</p>' +
+        '<label class="drop" for="pg">' + A().ic('star') + '<span><b>Chọn ảnh</b> hoặc kéo thả vào đây</span><input id="pg" type="file" accept="image/*" multiple data-ed="gal"></label><div class="gal" id="galbox"></div></div></div>' +
+        '<div class="ed-side"><div class="card"><div class="sec">Đăng bài</div><label for="pd">Ngày đăng</label><input id="pd" type="date" name="date" value="' + e(p.date || '') + '">' +
+        '<label for="ps">Trạng thái</label><select id="ps" name="status"><option value="publish"' + (p.status !== 'draft' ? ' selected' : '') + '>Đăng lên trang web</option><option value="draft"' + (p.status === 'draft' ? ' selected' : '') + '>Lưu nháp (chưa hiện)</option></select>' +
+        '<button class="btn y full big acc" style="margin-top:14px" id="psave">' + (id ? 'Lưu thay đổi' : 'Đăng bài') + '</button><p class="m" id="pmsg" role="status" style="margin:8px 0 0"></p>' +
+        (id ? '<a class="btn ghost full" style="margin-top:8px" href="/#' + (p.type === 'activity' ? 'hoat-dong' : 'tin-tuc-' + id) + '" target="_blank" rel="noopener">Xem trên trang web</a><button type="button" class="btn ghost full" style="margin-top:8px;color:var(--bad)" data-a="admPostDel" data-id="' + id + '">Xoá bài</button>' : '') + '</div>' +
+        '<div class="card"><div class="sec">Ảnh bìa</div><div id="coverbox"></div><label class="drop sm" for="pi">' + A().ic('star') + '<span>' + (p.image ? 'Đổi ảnh bìa' : 'Chọn ảnh bìa') + '</span><input id="pi" type="file" accept="image/*" data-ed="cover"></label><p class="m" style="margin:6px 0 0">Không chọn thì dùng ảnh đầu tiên trong thư viện.</p></div>' +
+        '<div class="card"><div class="sec">Video</div><label for="pv">Link video YouTube, Facebook, TikTok</label><input id="pv" name="video" inputmode="url" value="' + e(p.video) + '" placeholder="https://youtu.be/…" data-ain="vid"><p class="m" id="vmsg" style="margin:6px 0 0"></p><div id="vbox"></div></div></div>' +
+        '</form></div>';
+      A().paint(html, 'admin');
+      drawCover(); drawGal(); drawVid();
+    };
+    if (id && !(T.posts && T.posts[id])) { A().loading('admin'); A().api('admin/content/posts').then(function (list) { T.posts = {}; list.forEach(function (x) { T.posts[x.id] = x; }); go(); }).catch(A().fail); } else go();
+  }
+  function drawCover() {
+    var b = document.getElementById('coverbox'); if (!b) return; var ed = T.ed;
+    var src = ed.cover ? ed.cover.url : ed.removeCover ? '' : ed.coverUrl;
+    b.innerHTML = src ? '<div class="cv"><img src="' + e(src) + '" alt="Ảnh bìa">' + (ed.cover ? '<span class="sz">' + A().kb(ed.cover.file.size) + '</span>' : '') + '<button type="button" class="x" data-a="admCoverRm" aria-label="Bỏ ảnh bìa">✕</button></div>' : '';
+  }
+  function drawGal() {
+    var b = document.getElementById('galbox'); if (!b) return; var ed = T.ed;
+    var old = ed.old.filter(function (g) { return ed.rm.indexOf(g.id) === -1; });
+    b.innerHTML = old.map(function (g) { return '<div class="gi"><img src="' + e(g.url) + '" alt="" loading="lazy"><button type="button" class="x" data-a="admGalRm" data-id="' + g.id + '" aria-label="Xoá ảnh">✕</button></div>'; }).join('') +
+      ed.gal.map(function (g, i) { return '<div class="gi new"><img src="' + e(g.url) + '" alt=""><span class="sz">' + A().kb(g.file.size) + '</span><button type="button" class="x" data-a="admGalRmNew" data-v="' + i + '" aria-label="Bỏ ảnh">✕</button></div>'; }).join('') +
+      (ed.busy ? '<div class="gi wait">Đang nén ' + ed.busy + ' ảnh…</div>' : '');
+    var c = document.getElementById('gcount'); if (c) c.textContent = (old.length + ed.gal.length) ? '· ' + (old.length + ed.gal.length) + ' ảnh' : '';
+  }
+  function drawVid() {
+    var i = document.getElementById('pv'), b = document.getElementById('vbox'), m = document.getElementById('vmsg'); if (!i) return;
+    var v = i.value.trim(), em = v && A().embed(v);
+    b.innerHTML = em ? A().videoBox(v) : '';
+    m.textContent = !v ? 'Video không tải lên web, chỉ dán link. Video sẽ hiện thành khung phát trong bài.' : em ? 'Đã nhận video ' + em.name + '.' : 'Chưa nhận ra link. Mở video trên YouTube/Facebook, bấm Chia sẻ → Sao chép liên kết.';
+    m.style.color = v && !em ? 'var(--bad)' : '';
+  }
+  function addImages(files, kind) {
+    var ed = T.ed, list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    if (kind === 'cover') list = list.slice(0, 1);
+    var room = 60 - ed.gal.length - ed.old.length + ed.rm.length;
+    if (kind === 'gal' && list.length > room) { A().toast('Mỗi bài tối đa 60 ảnh.'); list = list.slice(0, Math.max(0, room)); }
+    ed.busy += list.length; drawGal();
+    var chain = Promise.resolve(), before = 0, after = 0;
+    list.forEach(function (f) {
+      chain = chain.then(function () {
+        return A().compress(f, 1600, 0.82).then(function (cf) {
+          before += f.size; after += cf.size;
+          var item = { file: cf, url: URL.createObjectURL(cf) };
+          if (kind === 'cover') { ed.cover = item; ed.removeCover = false; drawCover(); } else ed.gal.push(item);
+        }).catch(function (x) { A().toast(x.message); }).then(function () { ed.busy--; drawGal(); });
+      });
+    });
+    chain.then(function () { if (before) A().toast('Đã nén ' + A().kb(before) + ' → ' + A().kb(after) + '.'); });
+  }
+  function savePost(f, done) {
+    var ed = T.ed, msg = document.getElementById('pmsg');
+    if (ed.busy) { A().toast('Đợi nén ảnh xong đã.'); done(); return; }
+    if (!f.elements.title.value.trim()) { A().toast('Cần nhập tiêu đề.'); f.elements.title.focus(); done(); return; }
+    var v = f.elements.video.value.trim(); if (v && !A().embed(v)) { A().toast('Link video chưa đúng.'); f.elements.video.focus(); done(); return; }
+    if (ed.type === 'video' && !v) { A().toast('Bài video cần có link video.'); f.elements.video.focus(); done(); return; }
+    var base = new FormData();
+    ['title', 'excerpt', 'content', 'date', 'status', 'video'].forEach(function (k) { base.append(k, f.elements[k].value); });
+    base.append('type', ed.type);
+    if (ed.cover) base.append('image', ed.cover.file); else if (ed.removeCover) base.append('removeImage', '1');
+    if (ed.rm.length) base.append('removeGallery', ed.rm.join(','));
+    var batches = []; for (var i = 0; i < ed.gal.length; i += 8) batches.push(ed.gal.slice(i, i + 8));
+    var first = batches.shift() || [];
+    first.forEach(function (g) { base.append('gallery', g.file); });
+    var total = ed.gal.length, sent = first.length;
+    msg.textContent = total ? 'Đang tải ' + sent + '/' + total + ' ảnh…' : 'Đang lưu…';
+    A().api(ed.id ? 'admin/content/posts/' + ed.id : 'admin/content/posts', { method: 'POST', form: base }).then(function (r) {
+      var pid = r.id, chain = Promise.resolve();
+      batches.forEach(function (b) {
+        chain = chain.then(function () {
+          var fd = new FormData(); b.forEach(function (g) { fd.append('gallery', g.file); });
+          return A().api('admin/content/posts/' + pid, { method: 'POST', form: fd }).then(function () { sent += b.length; msg.textContent = 'Đang tải ' + sent + '/' + total + ' ảnh…'; });
+        });
+      });
+      return chain.then(function () {
+        A().toast(f.elements.status.value === 'draft' ? 'Đã lưu nháp.' : ed.id ? 'Đã lưu thay đổi.' : 'Đã đăng bài lên trang web.');
+        T.posts = null; location.hash = 'admposts';
+      });
+    }).catch(function (x) { msg.textContent = ''; err(x); done(); });
+  }
+  function fmt(kind) {
+    var t = document.getElementById('pc'); if (!t) return;
+    var a = t.selectionStart, b = t.selectionEnd, v = t.value, sel = v.slice(a, b);
+    var ls = v.lastIndexOf('\n', a - 1) + 1, ins;
+    if (kind === 'b') { ins = '**' + (sel || 'chữ đậm') + '**'; t.setRangeText(ins, a, b, 'end'); }
+    else { var pre = kind === 'h' ? '## ' : '- '; t.setRangeText(pre, ls, ls, 'end'); }
+    t.focus();
+  }
+
+  document.addEventListener('dragover', function (ev) { var d = ev.target.closest && ev.target.closest('.drop'); if (d) { ev.preventDefault(); d.classList.add('over'); } });
+  document.addEventListener('dragleave', function (ev) { var d = ev.target.closest && ev.target.closest('.drop'); if (d) d.classList.remove('over'); });
+  document.addEventListener('drop', function (ev) { var d = ev.target.closest && ev.target.closest('.drop'); if (!d) return; ev.preventDefault(); d.classList.remove('over'); var inp = d.querySelector('input[type=file]'); if (inp && T.ed) addImages(ev.dataTransfer.files, inp.dataset.ed); });
 
   /* ---------- announcements ---------- */
   function bar(n, total, color) { var w = total ? Math.round(n / total * 100) : 0; return '<div class="bar"><i style="width:' + w + '%' + (color ? ';background:' + color : '') + '"></i></div>'; }
@@ -312,6 +446,8 @@
   window.YBAAdmin = {
     route: function (name, id) {
       switch (name) {
+        case 'admposts': return postsList();
+        case 'admpost': return postEditor(Number(id) || 0);
         case 'admann': return annList();
         case 'admannd': return annDetail(id);
         case 'admroles': return roles();
@@ -325,6 +461,7 @@
       }
     },
     change: function (t) {
+      if (t.dataset.ed && t.files) { addImages(t.files, t.dataset.ed); t.value = ''; return; }
       if (t.dataset.role) { t.disabled = true; A().api('admin/members/' + t.dataset.role, { method: 'POST', body: { role: t.value } }).then(function (m) { A().toast('Đã đổi quyền ' + m.name + ' thành ' + m.roleName + '.'); roles(); }).catch(function (x) { err(x); roles(); }); return; }
       if (t.id === 'mr' && !t.form.dataset.id) {
         var set = t.value !== 'member';
@@ -333,6 +470,7 @@
       }
     },
     input: function (t) {
+      if (t.dataset.ain === 'vid') { drawVid(); return; }
       if (t.dataset.ain === 'roleq') { clearTimeout(debounce); T.roleQ = t.value; debounce = setTimeout(function () { T.focusR = true; roles(); }, 300); return; }
       if (t.dataset.ain === 'memq') { clearTimeout(debounce); T.memQ = t.value; debounce = setTimeout(function () { T.focus = true; members(); }, 350); }
     },
@@ -340,6 +478,14 @@
       var id = el.dataset.id, v = el.dataset.v;
       switch (a) {
         case 'admNewMember': openSheet(memberForm()); break;
+        case 'admNewPost': T.newType = v; if (location.hash === '#admpost') postEditor(0); else location.hash = 'admpost'; break;
+        case 'admPostF': T.postF = v; postsList(); break;
+        case 'admPType': T.ed.type = v; document.querySelectorAll('[data-a=admPType]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.v === v); }); break;
+        case 'admFmt': fmt(v); break;
+        case 'admCoverRm': if (T.ed.cover) T.ed.cover = null; else T.ed.removeCover = true; drawCover(); break;
+        case 'admGalRm': T.ed.rm.push(Number(id)); drawGal(); break;
+        case 'admGalRmNew': T.ed.gal.splice(Number(v), 1); drawGal(); break;
+        case 'admPostDel': if (confirmBtn(el)) A().api('admin/content/posts/' + id, { method: 'DELETE' }).then(function () { A().toast('Đã xoá bài.'); T.posts = null; location.hash = 'admposts'; }).catch(err); break;
         case 'admAnnF': T.annF = v; annDetail(T.ann.id); break;
         case 'admAnnRemind': remindSheet(); break;
         case 'admCopyRemind': copy(T.remindMsg); break;
@@ -393,6 +539,7 @@
     submit: function (k, f, d, done) {
       var id = f.dataset.id;
       switch (k) {
+        case 'admPost': savePost(f, done); break;
         case 'admAnn':
           d.pin = !!d.pin;
           A().api('admin/ann', { method: 'POST', body: d }).then(function (a) { A().toast('Đã gửi tới ' + a.total + ' tài khoản.'); annList(); }).catch(function (x) { err(x); done(); }); break;

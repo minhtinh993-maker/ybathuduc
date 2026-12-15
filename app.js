@@ -70,12 +70,58 @@
 
   /* ---------- layout ---------- */
   var TABS = [['home', 'Trang chủ', 'home'], ['events', 'Sự kiện', 'cal'], ['trade', 'Giao thương', 'trade'], ['help', 'Tương trợ', 'hand'], ['stories', 'Câu chuyện', 'book']];
+  var DX = [['members', 'Danh bạ hội viên', 'users'], ['notices', 'Thông báo', 'bell'], ['dues', 'Hội phí', 'dues'], ['profile', 'Trang của tôi', 'me']];
   function nav(active) {
-    return '<nav class="tabs" aria-label="Menu chính">' + TABS.map(function (t) {
-      return '<a href="#' + t[0] + '"' + (active === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + '</a>';
-    }).join('') + '</nav>';
+    var cur = location.hash.replace(/^#/, '').replace(/-\d+$/, '');
+    var link = function (t, extra) { var on = active === t[0] || cur === t[0] || (t[0] === 'admin' && /^adm/.test(cur)); return '<a href="#' + t[0] + '"' + (on ? ' aria-current="page"' : '') + (extra ? ' class="' + extra + '"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; };
+    return '<nav class="tabs" aria-label="Menu chính"><a class="brand dx" href="/"><img src="/logo.png" alt=""><span>YBA Thủ Đức<small>YBA Connect</small></span></a>' +
+      TABS.map(function (t) { return link(t); }).join('') +
+      '<span class="dx sep"></span>' + DX.map(function (t) { return link(t, 'dx'); }).join('') +
+      (C.admin ? link(['admin', 'Quản trị', 'gear'], 'dx') : '') +
+      '<a href="#" class="dx out" data-a="logout">' + ic('out') + '<span>Đăng xuất</span></a></nav>';
   }
+  /* Ảnh: thu nhỏ & nén trên máy trước khi tải lên (nhẹ, vẫn nét). */
+  function compress(file, max, q) {
+    max = max || 1600; q = q || 0.82;
+    return new Promise(function (ok, no) {
+      if (!file || !/^image\//.test(file.type)) { no(new Error('Tệp “' + (file && file.name) + '” không phải ảnh.')); return; }
+      var src = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        w = Math.round(w * k); h = Math.round(h * k);
+        var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h);
+        URL.revokeObjectURL(src);
+        (function go(qq) {
+          cv.toBlob(function (b) {
+            if (!b) { no(new Error('Không nén được ảnh.')); return; }
+            if (b.size > 1400 * 1024 && qq > 0.55) { go(qq - 0.1); return; }
+            var f = new File([b], String(file.name || 'anh').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+            f.w = w; f.h = h; f.before = file.size; ok(f);
+          }, 'image/jpeg', qq);
+        })(q);
+      };
+      im.onerror = function () { URL.revokeObjectURL(src); no(new Error('Không đọc được ảnh “' + file.name + '”. Hãy chọn ảnh JPG hoặc PNG.')); };
+      im.src = src;
+    });
+  }
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  /* Video: link YouTube / Facebook / TikTok / Vimeo → khung phát. */
+  function embed(link) {
+    var u; try { u = new URL(String(link || '').trim()); } catch (e) { return null; }
+    var h = u.hostname.replace(/^www\.|^m\./, ''), id;
+    if (h === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (h === 'youtube.com') id = u.searchParams.get('v') || (u.pathname.match(/\/(?:shorts|embed|live)\/([\w-]+)/) || [])[1];
+    if (id) return { src: 'https://www.youtube-nocookie.com/embed/' + id, tall: /shorts/.test(u.pathname), thumb: 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg', name: 'YouTube' };
+    if (h === 'facebook.com' || h === 'fb.watch') return { src: 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(u.toString()), tall: /\/reel/.test(u.pathname), name: 'Facebook' };
+    var m;
+    if (h === 'tiktok.com' && (m = u.pathname.match(/video\/(\d+)/))) return { src: 'https://www.tiktok.com/embed/v2/' + m[1], tall: true, name: 'TikTok' };
+    if (h === 'vimeo.com' && (m = u.pathname.match(/(\d{5,})/))) return { src: 'https://player.vimeo.com/video/' + m[1], tall: false, name: 'Vimeo' };
+    return null;
+  }
+  function videoBox(link) { var v = embed(link); if (!v) return ''; return '<div class="vid' + (v.tall ? ' tall' : '') + '"><iframe src="' + esc(v.src) + '" title="Video ' + v.name + '" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'; }
   function paint(html, tab) {
+    app.classList.toggle('nonav', !(C.logged && tab !== false));
     app.innerHTML = '<div class="screen">' + html + '</div>' + (C.logged && tab !== false ? nav(tab) : '') + (S.sheet ? sheetHtml() : '');
     afterPaint();
   }
@@ -319,7 +365,7 @@
     var draw = function (r) {
       var html = '<div class="top"><div class="row sb"><div><small>' + C.branches.length + ' chi hội · ' + r.total + ' hội viên</small><h2>Danh bạ hội viên</h2></div>' + back('#home') + '</div></div><div class="pad">' +
         '<label class="search">' + ic('search') + '<input id="mq" value="' + esc(S.q) + '" placeholder="Tên, công ty, sản phẩm, ngành…" aria-label="Tìm hội viên" autocomplete="off"></label>' +
-        '<div class="hs" style="margin-bottom:12px"><span style="flex:0 0 auto;display:flex;gap:6px">' + [{ id: 0, short: 'Tất cả', color: '' }].concat(C.branches).map(function (b) { return '<button class="chip" data-a="branch" data-v="' + b.id + '" aria-pressed="' + (S.branch === b.id) + '">' + (b.color ? '<span class="cdot" style="width:12px;height:12px;background:' + esc(b.color) + '"></span>' : '') + esc(b.short) + '</button>'; }).join('') + '</span></div>' +
+        (C.branches.length < 2 ? '' : '<div class="hs" style="margin-bottom:12px"><span style="flex:0 0 auto;display:flex;gap:6px">' + [{ id: 0, short: 'Tất cả', color: '' }].concat(C.branches).map(function (b) { return '<button class="chip" data-a="branch" data-v="' + b.id + '" aria-pressed="' + (S.branch === b.id) + '">' + (b.color ? '<span class="cdot" style="width:12px;height:12px;background:' + esc(b.color) + '"></span>' : '') + esc(b.short) + '</button>'; }).join('') + '</span></div>') +
         (r.items.length ? r.items.map(function (m) {
           return '<a class="card row" href="#member-' + m.id + '" style="text-decoration:none;color:inherit">' + av(m) + '<span style="flex:1"><span class="t" style="display:block">' + esc(m.name) + '</span><span class="m" style="display:block">' + esc([m.position, m.company].filter(Boolean).join(' · ')) + '</span><span class="row wrap" style="gap:6px;margin-top:4px">' + (m.field ? '<span class="tag">' + esc(m.field) + '</span>' : '') + '<span class="tag" style="background:' + esc(m.branch.color) + ';color:#fff">' + esc(m.branch.name) + '</span></span></span></a>';
         }).join('') : '<p class="empty">Không tìm thấy hội viên phù hợp.</p>') + '</div>';
@@ -568,9 +614,12 @@
     var t = ev.target;
     if (window.YBAAdmin && window.YBAAdmin.change) window.YBAAdmin.change(t);
     if (!t.dataset.up || !t.files[0]) return;
-    var fd = new FormData(); fd.append('file', t.files[0]); fd.append('kind', t.dataset.up);
-    toast('Đang tải ảnh lên…');
-    api('me/image', { method: 'POST', form: fd }).then(function (p) { S.profile = p; paint(wallHtml(p), 'home'); toast('Đã cập nhật ảnh.'); }).catch(function (e) { toast(e.message); });
+    toast('Đang nén ảnh…');
+    compress(t.files[0], t.dataset.up === 'cover' ? 1600 : 640, 0.85).then(function (f) {
+      var fd = new FormData(); fd.append('file', f); fd.append('kind', t.dataset.up);
+      toast('Đang tải ảnh lên (' + kb(f.size) + ')…');
+      return api('me/image', { method: 'POST', form: fd });
+    }).then(function (p) { S.profile = p; paint(wallHtml(p), 'home'); toast('Đã cập nhật ảnh.'); }).catch(function (e) { toast(e.message); });
   });
 
   function vcard(p) {
@@ -605,13 +654,13 @@
       case 'design': return scrProfile(0, 'custom');
       case 'dues': return scrDues();
       case 'notices': return scrNotices();
-      case 'admin': case 'admann': case 'admannd': case 'admroles': case 'admmembers': case 'admdues': case 'admevents': case 'admevent': case 'admmod': case 'admsettings':
+      case 'admin': case 'admposts': case 'admpost': case 'admann': case 'admannd': case 'admroles': case 'admmembers': case 'admdues': case 'admevents': case 'admevent': case 'admmod': case 'admsettings':
         if (window.YBAAdmin && C.admin) return window.YBAAdmin.route(m[1], m[2]);
         return scrHome();
       default: return scrHome();
     }
   }
-  window.YBAApp = { C: C, S: S, esc: esc, url: url, api: api, q: q, paint: paint, toast: toast, ic: ic, av: av, avs: avs, back: back, money: money, loading: loading, fail: fail, last: last, afterPaint: afterPaint, route: route };
+  window.YBAApp = { compress: compress, kb: kb, embed: embed, videoBox: videoBox, C: C, S: S, esc: esc, url: url, api: api, q: q, paint: paint, toast: toast, ic: ic, av: av, avs: avs, back: back, money: money, loading: loading, fail: fail, last: last, afterPaint: afterPaint, route: route };
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
   if ('serviceWorker' in navigator && C.sw) { navigator.serviceWorker.register(C.sw).catch(function () {}); }

@@ -43,6 +43,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)`,
 ];
 
+const MIGRATIONS = ["ALTER TABLE posts ADD COLUMN video TEXT DEFAULT ''"];
+
 const DEFAULTS = {
   org_name: 'Chi hội Doanh nhân trẻ Thủ Đức',
   parent_name: 'Hội Doanh nhân trẻ TP.HCM (YBA HCM)',
@@ -65,7 +67,7 @@ const DEFAULTS = {
     ['Ưu đãi nội bộ', 'Ưu đãi sản phẩm, dịch vụ giữa các hội viên.'],
   ]),
   address: '', phone: '', email: '', zalo: '', facebook: '', tiktok: '', youtube: '', map_url: '',
-  dues_year: String(new Date().getFullYear()), dues_amount: '0', bank_id: '', bank_acc: '', bank_holder: '',
+  dues_year: '', dues_amount: '0', bank_id: '', bank_acc: '', bank_holder: '',
   link_hours: '72', moderate_trade: '0', moderate_help: '0', moderate_story: '1',
   invite_template: 'Chào {name}, tài khoản YBA Connect – Chi hội Thủ Đức của anh/chị đã được tạo. Bấm link để kích hoạt và tự đặt mật khẩu: {link}\nLink dùng một lần, hết hạn sau {hours} giờ.',
 };
@@ -103,8 +105,16 @@ function ago(ts) {
 function fmtDate(ts) { const d = new Date(Number(ts) * 1000 + TZ_OFFSET); return d.toISOString().slice(0, 10).split('-').reverse().join('/'); }
 function fmtDateTime(ts) { const d = new Date(Number(ts) * 1000 + TZ_OFFSET).toISOString(); return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) + ' ' + d.slice(11, 16); }
 /** Plain text → safe HTML: paragraphs, line breaks, **bold**, links. */
+function inline(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+/** Plain text → safe HTML: "## " headings, "- " bullet lists, **bold**, links, paragraphs. */
 function rich(text) {
-  return String(text || '').split(/\n{2,}/).map((p) => '<p>' + esc(p.trim()).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>') + '</p>').filter((p) => p !== '<p></p>').join('');
+  return String(text || '').replace(/\r\n/g, '\n').split(/\n{2,}/).map((blk) => {
+    const b = blk.trim(); if (!b) return '';
+    if (/^#{2,3} /.test(b) && !b.includes('\n')) return '<h3>' + inline(b.replace(/^#+ /, '')) + '</h3>';
+    const ls = b.split('\n');
+    if (ls.every((l) => /^\s*[-•*] /.test(l))) return '<ul>' + ls.map((l) => '<li>' + inline(l.replace(/^\s*[-•*] /, '')) + '</li>').join('') + '</ul>';
+    return '<p>' + ls.map(inline).join('<br>') + '</p>';
+  }).join('');
 }
 const words = (t) => [...new Set(unaccent(t).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)))];
 const STOP = new Set(['cho', 'cua', 'can', 'tim', 'cac', 'mot', 'the', 'theo', 'khu', 'vuc', 'hoi', 'vien', 'tai', 'voi', 'nha', 'cung', 'cap', 'doi', 'tac', 'dich', 'san', 'pham', 'thang', 'nam', 'ngay', 'gia', 'dai']);
@@ -136,6 +146,7 @@ class Ctx {
       const rows = await this.all('SELECT k, v FROM settings');
       this._settings = { ...DEFAULTS };
       rows.forEach((r) => { this._settings[r.k] = r.v; });
+      if (!Number(this._settings.dues_year) || Number(this._settings.dues_year) < 2000) this._settings.dues_year = today().slice(0, 4);
     }
     return this._settings;
   }
@@ -151,6 +162,7 @@ let schemaReady = false;
 async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
+  for (const q of MIGRATIONS) { try { await env.DB.prepare(q).run(); } catch (e) { /* column already exists */ } }
   schemaReady = true;
 }
 
@@ -447,16 +459,17 @@ R('GET', '/api/site', async (c) => {
 R('GET', '/api/posts', async (c) => {
   const type = c.url.searchParams.get('type');
   const page = Math.max(1, Number(c.url.searchParams.get('page')) || 1);
-  const rows = type ? await c.all("SELECT id, type, title, excerpt, image_id, date, gallery FROM posts WHERE status = 'publish' AND type = ? ORDER BY date DESC, id DESC LIMIT 12 OFFSET ?", type, (page - 1) * 12)
-    : await c.all("SELECT id, type, title, excerpt, image_id, date, gallery FROM posts WHERE status = 'publish' ORDER BY date DESC, id DESC LIMIT 12 OFFSET ?", (page - 1) * 12);
-  return rows.map((n) => { let g = []; try { g = JSON.parse(n.gallery || '[]'); } catch (e) { g = []; } return { id: n.id, type: n.type, title: n.title, excerpt: n.excerpt, image: img(n.image_id), date: n.date, photos: g.length }; });
+  const lim = Math.min(48, Number(c.url.searchParams.get('limit')) || 24);
+  const rows = type ? await c.all("SELECT id, type, title, excerpt, image_id, date, gallery, video FROM posts WHERE status = 'publish' AND type = ? ORDER BY date DESC, id DESC LIMIT ? OFFSET ?", type, lim, (page - 1) * lim)
+    : await c.all("SELECT id, type, title, excerpt, image_id, date, gallery, video FROM posts WHERE status = 'publish' ORDER BY date DESC, id DESC LIMIT ? OFFSET ?", lim, (page - 1) * lim);
+  return rows.map((n) => { let g = []; try { g = JSON.parse(n.gallery || '[]'); } catch (e) { g = []; } return { id: n.id, type: n.type, title: n.title, excerpt: n.excerpt, image: img(n.image_id || g[0]), date: n.date, photos: g.length, video: n.video || '' }; });
 }, 'public');
 
 R('GET', '/api/posts/:id', async (c, p) => {
   const n = await c.one("SELECT * FROM posts WHERE id = ? AND (status = 'publish' OR ?)", Number(p.id), c.isAdmin ? 1 : 0);
   if (!n) fail('Không tìm thấy bài viết.', 404);
   let g = []; try { g = JSON.parse(n.gallery || '[]'); } catch (e) { g = []; }
-  return { id: n.id, type: n.type, title: n.title, excerpt: n.excerpt, content: rich(n.content), image: img(n.image_id), date: n.date, gallery: g.map(img) };
+  return { id: n.id, type: n.type, title: n.title, excerpt: n.excerpt, content: rich(n.content), image: img(n.image_id), date: n.date, gallery: g.map(img), video: n.video || '' };
 }, 'public');
 
 R('GET', '/api/public/events', async (c) => {
@@ -595,7 +608,7 @@ R('GET', '/api/home', async (c) => {
   const unread = { n: (nu ? nu.n : 0) + (au ? au.n : 0) };
   return {
     me: await mini(c, u), code: memberCode(u), points: u.points || 0, tier: tier(u.points || 0), unread: unread ? unread.n : 0,
-    dues: { status: (await duesStatus(c, u.id, year)).status, year }, match: (await matches(c)).slice(0, 1), help: help ? await helpItem(c, help) : null,
+    dues: { status: Number(await c.opt('dues_amount')) > 0 ? (await duesStatus(c, u.id, year)).status : 'paid', year }, match: (await matches(c)).slice(0, 1), help: help ? await helpItem(c, help) : null,
     events, stories, profileDone: !!(u.slogan && u.products), manage: c.isAdmin, hello: u.name,
   };
 });
@@ -1166,8 +1179,16 @@ R('POST', '/api/admin/hero', async (c, p, b) => {
 }, 'admin');
 
 /* Generic content CRUD: posts, board, partners, clubs */
+function videoUrl(v) {
+  v = s(v, 500);
+  if (!v) return '';
+  let u; try { u = new URL(v); } catch (e) { fail('Link video không hợp lệ.'); }
+  const h = u.hostname.replace(/^www\.|^m\./, '');
+  if (!['youtube.com', 'youtu.be', 'facebook.com', 'fb.watch', 'tiktok.com', 'vimeo.com'].includes(h) || u.protocol !== 'https:') fail('Chỉ nhận link video YouTube, Facebook, TikTok hoặc Vimeo.');
+  return u.toString();
+}
 const CONTENT = {
-  posts: { table: 'posts', fields: { type: (v) => (v === 'activity' ? 'activity' : 'news'), title: (v) => s(v, 200), excerpt: (v) => area(v, 400), content: (v) => area(v, 30000), date: (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : today()), status: (v) => (v === 'draft' ? 'draft' : 'publish') }, image: 'image_id', order: 'date DESC, id DESC', required: 'title' },
+  posts: { table: 'posts', fields: { video: videoUrl, type: (v) => (['activity', 'video'].includes(v) ? v : 'news'), title: (v) => s(v, 200), excerpt: (v) => area(v, 400), content: (v) => area(v, 30000), date: (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : today()), status: (v) => (v === 'draft' ? 'draft' : 'publish') }, image: 'image_id', order: 'date DESC, id DESC', required: 'title' },
   board: { table: 'board', fields: { name: (v) => s(v, 80), title: (v) => s(v, 120), company: (v) => s(v, 160), grp: (v) => (['chair', 'vice', 'member', 'secretary'].includes(v) ? v : 'member'), ord: (v) => Number(v) || 99 }, image: 'photo_id', order: 'ord, id', required: 'name' },
   partners: { table: 'partners', fields: { name: (v) => s(v, 120), url: (v) => (/^https?:\/\//.test(v || '') ? s(v, 300) : ''), tier: (v) => s(v, 60) || 'Đối tác', ord: (v) => Number(v) || 99 }, image: 'logo_id', order: 'ord, id', required: 'name' },
   clubs: { table: 'clubs', fields: { name: (v) => s(v, 120), chair: (v) => s(v, 120), description: (v) => area(v, 2000), schedule: (v) => s(v, 200), ord: (v) => Number(v) || 99 }, image: 'image_id', order: 'ord, id', required: 'name' },
