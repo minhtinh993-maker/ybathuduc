@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YBA Connect demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shipped product, calm and businesslike, for young entrepreneurs.
+   IDEA: a member card + business directory you carry in your pocket.
+   PICTURE: a working phone, large, beside notes on what each screen does.
+   COLOUR and TYPE: the association's blue and white; blue headers and primary actions; Be Vietnam Pro.
+   LAYOUT: modest title, switch App / Admin, phone left with notes right; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1626);--ink:light-dark(#0d1b2e,#eef4ff);--muted:light-dark(#4f5f75,#a9bad3);--plane:light-dark(#e4edfb,#11233c);--soft:light-dark(#f2f6fd,#0f1e33);--card:light-dark(#ffffff,#172a45);--line:light-dark(#d3deef,#25395a);--y:#0a5bd3;--blue:#0a4fb8;--ok:light-dark(#1d6b3f,#7fd3a2);--warn:light-dark(#8a4b00,#ffc977)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Be Vietnam Pro',system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:20px}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.08;margin:0 0 8px;text-wrap:balance;font-weight:700}
+.lede{color:var(--muted);margin:0;max-width:62ch}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:4px;margin-top:20px;gap:4px}
+.seg button{border:0;background:transparent;min-height:44px;padding:0 18px;border-radius:9px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--y);color:#fff}
+.stage{background:var(--plane)}
+.grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.phone{width:min(390px,100%);height:800px;background:#0d1b2e;border-radius:44px;padding:12px;box-shadow:0 30px 60px -30px rgba(0,0,0,.5)}
+.scr{height:100%;border-radius:34px;overflow:hidden;background:var(--soft);display:flex;flex-direction:column;position:relative}
+.body{flex:1;overflow-y:auto;padding-bottom:16px}
+.top{background:var(--blue);color:#fff;padding:22px 18px 18px}
+.top small{color:#d6e4ff;font-size:13px}
+.top .btn{border-color:rgba(255,255,255,.5);color:#fff}
+.date{background:var(--blue);color:#fff;border-radius:12px;width:52px;text-align:center;padding:6px 0;flex:none}
+.kind{font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:light-dark(#e3eefc,#20324a);color:light-dark(#0a4fb8,#9cc2ff);white-space:nowrap}
+.ticket{border:2px dashed var(--y);border-radius:16px;padding:16px;text-align:center;background:var(--card);margin-bottom:10px}
+.qr{width:120px;height:120px;margin:10px auto;background:repeating-conic-gradient(var(--ink) 0 25%,var(--card) 0 50%) 0 0/20px 20px;border:8px solid var(--card);outline:2px solid var(--ink)}
+.prog{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--y)}
+.cover{height:176px;padding:16px;position:relative;overflow:hidden;color:#fff}
+.wm{position:absolute;left:16px;right:16px;bottom:52px;font-size:30px;font-weight:700;line-height:1.05;opacity:.25;text-wrap:balance}
+.ribbon{font-size:12px;font-weight:700;color:#fff;padding:6px 10px;border-radius:8px;border:1.5px solid rgba(255,255,255,.75)}
+.head{margin-top:-40px;position:relative;display:flex;flex-direction:column;gap:8px}
+.head.center{align-items:center;text-align:center}.head.center .chips{justify-content:center}
+.av.big{width:88px;height:88px;font-size:27px;color:#fff;margin-top:-56px;border:4px solid var(--card)}
+.slogan{margin:0;font-size:15px;font-style:italic}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--pc2)}
+.btn.pcb{background:var(--pc);color:#fff;border-color:var(--pc)}
+.help{border:2px solid var(--pc);border-radius:16px;padding:14px;background:var(--pc2);margin-bottom:10px}
+.sec{font-size:15px;font-weight:700;margin:0 0 8px}
+.prods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.prod{background:var(--pc2);border-radius:12px;padding:12px}
+.post{border-top:1px solid var(--line);padding:10px 0}
+.half{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:18px;max-height:64%;overflow-y:auto}
+.sw{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600}
+.sw[aria-pressed=true]{border:2px solid var(--y)}
+.cdot{width:18px;height:18px;border-radius:50%;flex:none}
+.fld label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.fld input,.fld select{width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft)}
+.rules{list-style:none;padding:0;margin:12px 0;font-size:13px}.rules li{color:var(--muted);padding:2px 0}.rules li::before{content:'○  '}.rules li.okr{color:var(--ok)}.rules li.okr::before{content:'✓  '}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.st{font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.rings{display:flex;gap:12px;overflow-x:auto;margin:14px -18px 0;padding:0 18px 2px}
+.ringb{border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;flex:none}
+.ring{padding:3px;border-radius:50%;display:block}
+.pts .medal{width:48px;height:48px;border-radius:50%;background:light-dark(#e3eefc,#20324a);color:var(--y);display:grid;place-items:center}
+.hs{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px 10px;padding:0 14px 4px}
+.hs>*{flex:0 0 80%;scroll-snap-align:start;margin-bottom:0}
+.mini{border:0;text-align:left;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.mini .kind{align-self:flex-start}
+.evhero{display:flex;flex-direction:column;justify-content:space-between;gap:14px;color:#fff;padding:16px;min-height:200px}
+.evhero.big{width:100%;border:0;border-radius:18px;min-height:210px;align-items:flex-start;margin-bottom:4px}
+.evhero .ribbon{border-color:rgba(255,255,255,.75)}
+.cd{font-size:13px;font-weight:600;color:#e6eeff;display:block}
+.cdn{background:#fff;color:var(--blue);border-radius:10px;padding:4px 10px;font-size:12px}.cdn b{font-size:18px}
+.avs{display:inline-flex;flex:none}.avs .av{width:30px;height:30px;font-size:11px;border:2px solid var(--card);margin-left:-8px}.avs .av:first-child{margin-left:0}
+.evhero .avs .av{border-color:rgba(255,255,255,.9)}
+.agi{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14px}.adot{width:10px;height:10px;border-radius:50%;background:var(--y);margin-top:6px;flex:none}
+.phgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:100%;height:96px;border-radius:10px;overflow:hidden}
+.phgrid i{background:linear-gradient(135deg,light-dark(#bcd2f5,#29426a),light-dark(#8fb2ec,#1c3358))}.phgrid i:nth-child(2){background:linear-gradient(135deg,#f3c29b,#d9895a)}.phgrid i:nth-child(3){background:linear-gradient(135deg,#a6dcc6,#5eae8c)}
+.statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:14px}
+.statrow div{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 10px}.statrow b{display:block;font-size:18px}.statrow span{font-size:12px;color:#d6e4ff;line-height:1.3;display:block}
+.score{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none}.score span{width:36px;height:36px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:700}
+.badge2{font-size:12px;font-weight:600;padding:4px 9px;border-radius:8px;background:var(--soft)}
+.urg{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft)}.urg.hot{background:light-dark(#fde8e8,#4a1f1f);color:light-dark(#9b1c1c,#ffb4b4)}
+.rank{width:24px;font-weight:700;color:var(--y)}
+.solved{margin-top:10px;background:light-dark(#e1f3e8,#1f3a2b);color:var(--ok);border-radius:10px;padding:10px;font-size:13px;font-weight:600}
+.react{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600}
+.react.on{background:var(--y);color:#fff;border-color:var(--y)}
+.react .i,.scard .i{width:18px;height:18px}
+.story p{margin:0 0 12px;font-size:15px;line-height:1.6}.story p:last-child{margin:0}
+.scard{width:100%;border:0;text-align:left;display:flex;gap:12px;align-items:flex-start}
+.sthumb{width:78px;height:96px;border-radius:12px;flex:none}
+.sheet textarea{font-family:inherit}
+.evc{width:100%;border:0;text-align:left;display:flex;gap:12px;align-items:flex-start}
+.top h2{margin:2px 0 0;font-size:22px;line-height:1.2}
+.row{display:flex;align-items:center;gap:10px}
+.sb{justify-content:space-between}
+.pad{padding:14px 14px 0}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px}
+.h3{font-size:16px;font-weight:700;margin:18px 2px 10px}
+.t{font-size:15px;font-weight:600;line-height:1.35}
+.m{font-size:13px;color:var(--muted)}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--soft);white-space:nowrap}
+.tag.buy{background:light-dark(#e3eefc,#20324a)}.tag.sell{background:light-dark(#fff1d6,#45371c)}.tag.co{background:light-dark(#e1f3e8,#1f3a2b)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;font-weight:600;font-size:14px}
+.btn.solid{background:var(--y);color:#fff;border-color:var(--y)}
+.btn.y{background:var(--y);color:#fff;border-color:var(--y)}
+.top .btn.y{background:#fff;color:var(--blue);border-color:#fff}
+.btn.full{width:100%}
+.av{width:48px;height:48px;flex:none;border-radius:50%;background:var(--plane);display:grid;place-items:center;font-weight:700}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.qa button{border:0;background:var(--card);border-radius:14px;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--y);color:#fff;border-color:var(--y)}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:0 12px;min-height:46px;margin-bottom:10px}
+.search input{border:0;background:transparent;flex:1;font-size:16px;outline:none}
+nav.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:6px 4px 14px}
+nav.tabs button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);min-height:52px;justify-content:center}
+nav.tabs button[aria-current=page]{color:light-dark(#0a4fb8,#9cc2ff);font-weight:700}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:60px;margin-bottom:8px}
+.opt[aria-pressed=true]{border:2px solid var(--y)}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--muted);flex:none}
+.opt[aria-pressed=true] .dot{border:6px solid var(--y)}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+.sheet form{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:18px}
+.sheet label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.sheet input,.sheet select,.sheet textarea{width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft)}
+.notes h2{font-size:28px;line-height:1.1;margin:0 0 10px}
+.notes ul{padding-left:20px;margin:0 0 20px}.notes li{margin-bottom:6px}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.jump button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--ink);background:transparent;font-weight:600}
+.jump button[aria-pressed=true]{background:var(--y);color:#fff;border-color:var(--y)}
+.stack3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi{background:var(--card);border-radius:14px;padding:16px}
+.kpi b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.2;margin-top:4px}
+.adm{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.panel{background:var(--card);border-radius:14px;padding:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-weight:600;padding:8px}td{padding:10px 8px;border-top:1px solid var(--line)}
+td.n{text-align:right;white-space:nowrap}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--y)}
+.small{font-size:13px;color:var(--muted)}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}
+footer{font-size:13px;color:var(--muted)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}.adm{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.phone{height:720px;border-radius:36px;padding:8px}.scr{border-radius:28px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em}}
+@media(prefers-reduced-motion:no-preference){.body{animation:in .25s ease}@keyframes in{from{opacity:.4;transform:translateY(6px)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>YBA Connect: một app cho 12 chi hội Doanh nhân trẻ TP.HCM</h1>
+  <p class="lede">Bản demo bấm thử được: kích hoạt tài khoản, trang cá nhân theo màu chi hội, sự kiện &amp; chương trình, giao thương có gợi ý ghép nối, góc tương trợ, câu chuyện hội viên, điểm kết nối và hội phí. Dữ liệu quản lý trên WordPress, xuất ra app iOS/Android.</p>
+  <div class="seg" role="group" aria-label="Chọn giao diện">
+    <button id="v-app" aria-pressed="true">App hội viên</button>
+    <button id="v-adm" aria-pressed="false">Web quản trị</button>
+  </div>
+</div></header>
+
+<section class="band stage" id="app-view"><div class="wrap grid">
+  <div class="phone"><div class="scr" id="scr"></div></div>
+  <div class="notes" id="notes"></div>
+</div></section>
+
+<section class="band stage" id="adm-view" hidden><div class="wrap" id="adm"></div></section>
+
+<footer class="band"><div class="wrap">Tên người, công ty, số tiền và số liệu trong demo là dữ liệu mẫu. Tên 10 chi hội còn lại tạm đánh số.</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I={
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.8 3.5 6"/>',
+ trade:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>',
+ dues:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/>',
+ me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ gift:'<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8M12 8v13M12 8C10 4 6 4 6 7s6 1 6 1 6 2 6-1-4-3-6 1"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+ back:'<path d="M15 6l-6 6 6 6"/>',
+ hand:'<path d="M7 11V6a1.5 1.5 0 0 1 3 0v4M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V12M16 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 14a1.5 1.5 0 0 1 2.4-1.8L7 13"/>',
+ book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
+ fire:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+ heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+ chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+ star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+ check:'<path d="M5 12l5 5 9-10"/>',
+ bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'
+};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const BR=['Thủ Đức','Gia Định',...Array.from({length:10},(_,i)=>'Chi hội số '+String(i+3).padStart(2,'0'))];
+const MEM=[
+ {id:1,ini:'KM',name:'Nguyễn Minh Khoa',co:'Cơ khí Minh Khoa',pos:'Giám đốc',field:'Cơ khí – Tự động hoá',br:'Thủ Đức',style:'branch',cover:'grid',layout:'center',show:{help:true,prod:true,wall:true},years:5,badges:['Uỷ viên BCH chi hội','Mentor 2026'],slogan:'Tự động hoá cho nhà máy Việt, với giá của người Việt.',
+  prods:[['Băng tải công nghiệp','Thiết kế theo mặt bằng xưởng'],['Robot gắp – xếp','Cho dây chuyền đóng gói'],['Tủ điện điều khiển','PLC, SCADA, giám sát từ xa'],['Bảo trì định kỳ','Hợp đồng theo năm']],
+  need:['Nhà cung cấp thép tấm','Khách hàng nhà máy F&B'],give:['Khảo sát dây chuyền miễn phí','Bảo trì máy móc'],
+  help:{t:'Cần tư vấn hồ sơ ưu đãi đầu tư cho xưởng mới',d:'Dự án mở rộng xưởng tại Bình Dương năm 2027, cần người từng làm hồ sơ ưu đãi thuế.',lv:'Cần trong tháng 12'},
+  wall:[{w:'2 ngày trước',x:'Vừa bàn giao dây chuyền đóng gói cho một nhà máy bánh kẹo ở Long An. Cảm ơn anh Bảo cùng chi hội đã giới thiệu!'},{w:'Tuần trước',x:'Xưởng nhận thêm 2 kỹ sư tự động hoá. Hội viên nào cần khảo sát dây chuyền trong tháng 12 cứ nhắn mình.'}]},
+ {id:2,ini:'TH',name:'Trần Thu Hà',co:'Chuỗi cà phê Mộc Hà',pos:'CEO',field:'F&B – Cà phê',br:'Gia Định',style:'branch',cover:'wave',layout:'center',show:{help:true,prod:true,wall:true},years:3,badges:['Trưởng ban Sự kiện chi hội'],slogan:'Mỗi ly cà phê là một cuộc gặp gỡ.',
+  prods:[['30 cửa hàng','Khu vực TP.HCM'],['Cà phê rang xay','Bán sỉ cho văn phòng'],['Tiệc teabreak','Cho hội nghị, sự kiện']],
+  need:['Bao bì giấy kraft','Mặt bằng Quận 7'],give:['Đặt tiệc cho sự kiện hội','Ưu đãi 10% cho hội viên'],
+  help:{t:'Tìm mặt bằng 150 m² ở Quận 7 cho cửa hàng thứ 31',d:'Ưu tiên mặt tiền, gần khu văn phòng, thuê dài hạn.',lv:'Trong quý 1/2027'},
+  wall:[{w:'Hôm qua',x:'Mộc Hà tài trợ teabreak cho buổi Cà phê kết nối của Chi hội Thủ Đức ngày 05/12. Hẹn gặp mọi người!'}]},
+ {id:3,ini:'QB',name:'Lê Quốc Bảo',co:'Bảo Lê Solar',pos:'Nhà sáng lập',field:'Năng lượng mặt trời',br:'Thủ Đức',style:'green',cover:'lines',layout:'left',show:{help:false,prod:true,wall:true},years:2,badges:['Hội viên mới nổi bật 2026'],slogan:'Mái nhà nào cũng có thể thành nhà máy điện.',
+  prods:[['Điện mặt trời áp mái','Nhà xưởng, văn phòng'],['Pin lưu trữ','Cho hộ kinh doanh']],need:['Đại lý miền Tây'],give:['Khảo sát mái nhà miễn phí'],help:null,
+  wall:[{w:'3 ngày trước',x:'Đang tìm 5 đại lý khu vực Cần Thơ, Vĩnh Long. Hội viên nào có mạng lưới miền Tây, mình mời cà phê nhé.'}]},
+ {id:4,ini:'NL',name:'Phạm Ngọc Lan',co:'Văn phòng Luật Ngọc Lan',pos:'Luật sư điều hành',field:'Pháp lý doanh nghiệp',br:'Gia Định',style:'classic',cover:'dots',layout:'left',show:{help:false,prod:true,wall:true},years:6,badges:['Cố vấn pháp lý Hội'],slogan:'Hợp đồng chặt, kinh doanh nhẹ.',
+  prods:[['Rà soát hợp đồng','Trong 48 giờ'],['Sở hữu trí tuệ','Đăng ký nhãn hiệu'],['Tư vấn đầu tư','Hồ sơ ưu đãi, giấy phép']],need:['Khách hàng doanh nghiệp SME'],give:['Giảm 15% cho hội viên','Giải đáp pháp lý miễn phí 30 phút'],help:null,wall:[]},
+ {id:5,ini:'TT',name:'Võ Thành Tâm',co:'Tâm Phát Logistics',pos:'Giám đốc',field:'Logistics – Kho bãi',br:'Chi hội số 03',style:'branch',cover:'lines',layout:'center',show:{help:true,prod:true,wall:true},years:4,badges:[],slogan:'Hàng của bạn, đường của chúng tôi.',
+  prods:[['Kho 1.200 m²','Gần cảng Cát Lái'],['Xe tải nội thành','Giao trong ngày']],need:['Hàng ký gửi kho'],give:['Giá kho ưu đãi cho hội viên'],
+  help:{t:'Cần giới thiệu ngân hàng cho vay mua thêm xe tải',d:'Gói 6 xe tải 2,5 tấn, cần lãi suất ưu đãi.',lv:'Không gấp'},wall:[]},
+ {id:6,ini:'HH',name:'Đặng Hoàng Hải',co:'Hải Đăng Land',pos:'Chủ đầu tư',field:'Bất động sản',br:'Thủ Đức',style:'classic',cover:'grid',layout:'left',show:{help:false,prod:true,wall:false},years:7,badges:['Phó Chủ tịch chi hội'],slogan:'',prods:[['Văn phòng cho thuê','TP. Thủ Đức']],need:['Nhà thầu nội thất'],give:['Văn phòng cho thuê giá hội viên'],help:null,wall:[]},
+ {id:7,ini:'ML',name:'Ngô Mỹ Linh',co:'Linh Ngô Agency',pos:'Giám đốc',field:'Marketing – Truyền thông',br:'Gia Định',style:'bold',cover:'wave',layout:'center',show:{help:true,prod:true,wall:true},years:2,badges:['Ban Truyền thông Hội'],slogan:'Kể chuyện thương hiệu sao cho người ta nhớ.',
+  prods:[['Quảng cáo số','Facebook, TikTok, Google'],['Livestream bán hàng','Studio tại Gia Định'],['Tổ chức sự kiện','Ra mắt sản phẩm']],need:['Đơn vị sự kiện'],give:['Tư vấn thương hiệu 1 giờ miễn phí'],
+  help:{t:'Cần đối tác in ấn số lượng lớn cho chiến dịch Tết',d:'Khoảng 50.000 ấn phẩm, giao trước 10/01/2027.',lv:'Gấp'},wall:[{w:'Tuần trước',x:'Studio livestream đã mở cửa cho hội viên đặt lịch, giảm 20% đến hết tháng 12.'}]},
+ {id:8,ini:'ĐA',name:'Trịnh Đức Anh',co:'Đức Anh Software',pos:'CTO',field:'Công nghệ – Phần mềm',br:'Chi hội số 05',style:'minimal',cover:'grid',layout:'left',show:{help:false,prod:true,wall:false},years:1,badges:[],slogan:'Phần mềm vừa đủ cho doanh nghiệp vừa và nhỏ.',prods:[['Phần mềm bán hàng','Cho chuỗi cửa hàng'],['ERP mini','Kho, kế toán, nhân sự']],need:['Khách hàng cần ERP'],give:['Dùng thử 3 tháng cho hội viên'],help:null,wall:[]}
+];
+const BRC={'Thủ Đức':'#0e7490','Gia Định':'#c2410c','Chi hội số 03':'#7c3aed','Chi hội số 04':'#15803d','Chi hội số 05':'#be123c','Chi hội số 06':'#1d4ed8','Chi hội số 07':'#a16207','Chi hội số 08':'#4338ca','Chi hội số 09':'#047857','Chi hội số 10':'#b91c1c','Chi hội số 11':'#0369a1','Chi hội số 12':'#9d174d'};
+const STY={branch:'Theo màu chi hội',classic:'Doanh nhân',bold:'Năng động',green:'Xanh bền vững',minimal:'Tối giản'};
+const STC={classic:'#1f3a5f',bold:'#be185d',green:'#2b7a4b',minimal:'#334155'};
+const COV={grid:['Lưới','linear-gradient(rgba(255,255,255,.14) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px) 0 0/22px 22px,PC'],
+ lines:['Sọc chéo','repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 2px,transparent 2px 16px),PC'],
+ dots:['Chấm bi','radial-gradient(rgba(255,255,255,.28) 1.6px,transparent 1.8px) 0 0/14px 14px,PC'],
+ wave:['Vầng sáng','radial-gradient(circle at 15% 130%,rgba(255,255,255,.28) 0 32%,transparent 33%),radial-gradient(circle at 95% -30%,rgba(255,255,255,.2) 0 40%,transparent 41%),PC']};
+const short=b=>b.replace('Chi hội ','');
+const pc=m=>m.style==='branch'?BRC[m.br]:STC[m.style];
+const S={view:'app',tab:'activate',pts:320,em:'all',hf:'all',sc:'Tất cả',story:null,fire:{},thx:{},coffee:{},referred:{},act:0,cust:false,helped:{},ev:null,ef:'all',br:'all',q:'',mem:null,tt:'all',method:'qr',paid:false,reg:{},sheet:false,liked:{},
+ posts:[
+  {k:'buy',br:'Gia Định',when:'2 giờ trước',title:'Tìm nhà cung cấp bao bì giấy kraft',desc:'Cho chuỗi 30 cửa hàng, giao theo tháng.',mem:2,val:'~300 triệu/năm',dl:'Còn 5 ngày',int:7},
+  {k:'co',br:'Thủ Đức',when:'Hôm qua',title:'Tìm đối tác phân phối điện mặt trời miền Tây',desc:'Chia hoa hồng, hỗ trợ kỹ thuật và đào tạo đội lắp đặt.',mem:3,val:'Hoa hồng 8–12%',dl:'Còn 12 ngày',int:11},
+  {k:'sell',br:'Chi hội số 03',when:'2 ngày trước',title:'Cho thuê kho 1.200 m² gần cảng Cát Lái',desc:'Giá ưu đãi cho hội viên, có xe giao nội thành.',mem:5,val:'85.000 ₫/m²/tháng',dl:'',int:4,done:true},
+  {k:'buy',br:'Gia Định',when:'3 ngày trước',title:'Cần đơn vị tổ chức sự kiện ra mắt sản phẩm',desc:'Khoảng 300 khách, tháng 01/2027.',mem:7,val:'400–600 triệu',dl:'Còn 9 ngày',int:5},
+  {k:'sell',br:'Thủ Đức',when:'Tuần trước',title:'Gói tư vấn pháp lý cho hội viên YBA',desc:'Rà soát hợp đồng, sở hữu trí tuệ, giảm 15% cho hội viên.',mem:4,val:'Giảm 15%',dl:'',int:9}],
+ accounts:[{n:'Nguyễn Minh Khoa',b:'Thủ Đức',p:'0903 xxx 247',st:'sent'},{n:'Huỳnh Gia Phúc',b:'Thủ Đức',p:'0912 xxx 118',st:'ok'},{n:'Mai Bảo Ngọc',b:'Gia Định',p:'0938 xxx 560',st:'exp'},{n:'Lâm Tuấn Kiệt',b:'Chi hội số 07',p:'0976 xxx 031',st:'ok'}]
+};
+const KN={buy:'Cần mua',sell:'Cần bán',co:'Hợp tác'};
+const EV=[
+ {id:'e1',k:'ev',kind:'Sự kiện',d:'05',mo:'Th12',scope:'Chi hội Thủ Đức',t:'Cà phê kết nối Chi hội Thủ Đức',time:'07:00–09:00 · Thứ Sáu 05/12/2026',place:'Cà phê Mộc Hà, TP. Thủ Đức',fee:'Miễn phí cho hội viên',seats:60,regd:38,agenda:['07:00 Đón khách, giao lưu tự do','07:30 Mỗi hội viên giới thiệu doanh nghiệp 1 phút','08:15 Kết nối 1–1 theo nhu cầu đã đăng ký']},
+ {id:'e2',k:'ev',kind:'Sự kiện',d:'20',mo:'Th12',scope:'Toàn hội',t:'Gala cuối năm YBA TP.HCM 2026',time:'18:00–22:00 · Thứ Bảy 20/12/2026',place:'Trung tâm hội nghị, Quận 1',fee:'1.500.000 ₫/người',seats:600,regd:412,agenda:['18:00 Check-in bằng mã QR trên app','19:00 Tổng kết hoạt động năm của 12 chi hội','20:00 Vinh danh hội viên, chi hội tiêu biểu','21:00 Giao lưu, kết nối']},
+ {id:'p1',k:'pg',kind:'Chương trình',d:'06',mo:'Th01',scope:'Toàn hội',t:'Chương trình Mentor doanh nhân trẻ 2027',time:'6 tháng · khai mạc 06/01/2027',place:'Trực tiếp và trực tuyến',fee:'Miễn phí – xét chọn hồ sơ',seats:40,regd:27,agenda:['Ghép cặp với mentor là doanh nhân lâu năm','2 buổi gặp mentor mỗi tháng','Tháng 6: trình bày kế hoạch phát triển trước hội đồng']},
+ {id:'p2',k:'pg',kind:'Đào tạo',d:'13',mo:'Th01',scope:'Chi hội Gia Định',t:'Lớp quản trị tài chính cho CEO',time:'4 buổi tối Thứ Ba · từ 13/01/2027',place:'Văn phòng Chi hội Gia Định',fee:'3.000.000 ₫ · hội viên giảm 30%',seats:50,regd:31,agenda:['Buổi 1: Đọc báo cáo tài chính','Buổi 2: Dòng tiền và vốn lưu động','Buổi 3: Thuế doanh nghiệp','Buổi 4: Gọi vốn và làm việc với ngân hàng']},
+ {id:'e3',k:'ev',kind:'Thiện nguyện',d:'18',mo:'Th01',scope:'Chi hội Thủ Đức',t:'Xuân yêu thương – trao quà Tết',time:'Cả ngày · Chủ nhật 18/01/2027',place:'TP. Thủ Đức',fee:'Đóng góp tự nguyện',seats:80,regd:22,agenda:['Đóng góp quà qua app hoặc tại chi hội','08:00 Tập trung, phân nhóm','09:00 Trao quà tại các điểm']},
+ {id:'p3',k:'pg',kind:'Chương trình',d:'14',mo:'Th03',scope:'Toàn hội',t:'Xúc tiến thương mại: đoàn khảo sát thị trường Đà Nẵng',time:'14–16/03/2027',place:'Đà Nẵng',fee:'Theo chi phí thực tế',seats:30,regd:12,agenda:['Làm việc với hội doanh nhân trẻ Đà Nẵng','Tham quan khu công nghiệp, cảng','Đêm giao lưu kết nối hai hội']}];
+const evRow=e=>`<button class="card evc" data-ev="${e.id}"><span class="date" style="background:${e.color}"><span style="display:block;font-size:12px">${e.mo}</span><span style="display:block;font-size:20px;font-weight:700;line-height:1.1">${e.d}</span></span><span style="flex:1"><span class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px"><span class="kind">${e.kind}</span><span class="m">${e.scope}</span></span><span class="t" style="display:block">${e.t}</span><span class="m" style="display:block">${e.time}</span><span class="row" style="gap:8px;margin-top:6px">${avs(e.going)}${S.reg[e.id]?'<span class="ok" style="font-size:13px">Bạn đã đăng ký</span>':`<span class="m">${e.regd}/${e.seats} chỗ</span>`}</span></span></button>`;
+const mem=id=>MEM.find(m=>m.id===id);
+const EVX={e1:{going:[3,6,2],cover:'dots',color:'#0e7490'},e2:{going:[2,3,4,7],cover:'wave',color:'#0a4fb8'},p1:{going:[4,6],cover:'lines',color:'#4338ca'},p2:{going:[2,7],cover:'grid',color:'#c2410c'},e3:{going:[3,5],cover:'wave',color:'#be123c'},p3:{going:[5],cover:'lines',color:'#047857'}};
+EV.forEach(e=>Object.assign(e,EVX[e.id]));
+const daysTo=e=>{const m={Th12:[2026,11],Th01:[2027,0],Th03:[2027,2]}[e.mo];return Math.max(0,Math.ceil((new Date(m[0],m[1],+e.d)-new Date())/864e5))};
+const avs=ids=>`<span class="avs">${ids.slice(0,4).map(i=>{const a=mem(i);return `<span class="av" style="background:${pc(a)};color:#fff">${a.ini}</span>`}).join('')}</span>`;
+const ST=[
+ {id:'s1',mem:3,cat:'Từ kết nối đến hợp tác',cover:'wave',read:4,fire:86,thx:24,cmt:12,t:'Từ một buổi cà phê chi hội đến hợp đồng 1,2 MW điện mặt trời',
+  ex:'Tôi gặp anh Khoa ở buổi cà phê sáng thứ Sáu. Ba tháng sau, mái xưởng của anh thành nhà máy điện, và hai chúng tôi thành đối tác.',
+  body:['Tôi gặp anh Khoa ở buổi cà phê kết nối sáng thứ Sáu của Chi hội Thủ Đức. Mỗi người có một phút giới thiệu; tôi nói về điện mặt trời áp mái, anh nói xưởng đang lo hoá đơn điện tăng.','Sau buổi đó chúng tôi hẹn khảo sát. Ba tháng sau, 1,2 MW pin đã nằm trên mái xưởng, và anh Khoa giới thiệu thêm cho tôi ba nhà máy khác trong khu.','Điều tôi học được: ở hội, người ta tin nhau trước khi tin hợp đồng. Hãy đến các buổi nhỏ, đừng chỉ chờ sự kiện lớn.']},
+ {id:'s2',mem:2,cat:'Hành trình khởi nghiệp',cover:'dots',read:6,fire:142,thx:51,cmt:33,t:'Cửa hàng thứ 30 và ba lần suýt đóng cửa',
+  ex:'Năm 2021 tôi còn một cửa hàng và ba tháng tiền thuê chưa trả. Đây là những người đã kéo tôi đứng dậy.',
+  body:['Năm 2021, Mộc Hà chỉ còn một cửa hàng và ba tháng tiền thuê chưa trả. Tôi định đóng cửa.','Một anh trong chi hội mời tôi làm teabreak cho văn phòng của anh, rồi giới thiệu sang hai công ty khác. Từ đơn hàng văn phòng, chúng tôi có dòng tiền để mở lại.','Bây giờ là 30 cửa hàng. Mỗi lần mở cửa hàng mới, tôi đều mời hội viên đến khai trương trước khách.']},
+ {id:'s3',mem:4,cat:'Bài học kinh doanh',cover:'grid',read:3,fire:64,thx:40,cmt:9,t:'5 điều khoản hợp đồng doanh nghiệp trẻ hay bỏ qua',
+  ex:'Phạt chậm thanh toán, sở hữu sản phẩm, điều kiện chấm dứt… Những dòng chữ nhỏ quyết định ai thắng khi có tranh chấp.',
+  body:['Phần lớn tranh chấp tôi xử lý cho doanh nghiệp trẻ đều bắt đầu từ những dòng chữ nhỏ không ai đọc.','Năm điều khoản cần soát kỹ: phạt chậm thanh toán, quyền sở hữu sản phẩm, điều kiện chấm dứt, bảo mật, và nơi giải quyết tranh chấp.','Hội viên YBA được rà soát miễn phí 30 phút; cứ gửi hợp đồng qua tin nhắn trên app.']},
+ {id:'s4',mem:7,cat:'Bài học thất bại',cover:'lines',read:5,fire:118,thx:37,cmt:27,t:'Chiến dịch tôi lỗ 400 triệu và điều rút ra',
+  ex:'Tôi đặt cược tất cả vào một kênh quảng cáo. Kênh đó đổi thuật toán đúng tuần ra mắt.',
+  body:['Tôi đặt toàn bộ ngân sách ra mắt vào một kênh quảng cáo. Đúng tuần đó, kênh đổi thuật toán.','Lỗ 400 triệu, nhưng nhờ các anh chị trong Ban Truyền thông Hội góp ý, tôi xây lại quy trình: không kênh nào quá 40% ngân sách, luôn thử nhỏ trước.','Kể ra để các bạn khỏi trả học phí như tôi.']},
+ {id:'s5',mem:5,cat:'Thiện nguyện',cover:'wave',read:3,fire:73,thx:66,cmt:14,t:'Chuyến xe Xuân yêu thương dạy tôi điều gì',
+  ex:'Năm ngoái đội xe của công ty chở 600 phần quà Tết. Năm nay tôi muốn rủ thêm cả hội.',
+  body:['Năm ngoái đội xe Tâm Phát chở 600 phần quà Tết cho chương trình Xuân yêu thương của chi hội.','Thứ tôi nhớ nhất không phải con số mà là những lời cảm ơn rất nhỏ.','Năm nay chương trình diễn ra ngày 18/01/2027. Ai muốn góp quà hoặc góp xe, đăng ký ngay trong mục Sự kiện.']}];
+const storyHero=s=>{const a=mem(s.mem);return `<button class="evhero big" data-story="${s.id}" style="background:${COV[s.cover][1].replace('PC',pc(a))}"><span class="ribbon">${s.cat}</span><span style="text-align:left"><span style="display:block;font-size:20px;font-weight:700;line-height:1.25;margin-bottom:6px">${s.t}</span><span style="display:block;font-size:14px;color:#eef3ff">${s.ex}</span><span class="row" style="margin-top:10px">${avs([a.id])}<span style="font-size:13px">${a.name} · ${s.fire+(S.fire[s.id]?1:0)} lượt truyền lửa</span></span></span></button>`};
+const HELP=[
+ {id:'h1',mem:7,cat:'Sản xuất – In ấn',lv:'Gấp',when:'3 giờ trước',helpers:4,hp:[5,6],t:'Cần đối tác in 50.000 ấn phẩm Tết trước 10/01',d:'Chiến dịch Tết cho khách hàng FMCG, cần xưởng in offset nhận gấp, có xuất hoá đơn.'},
+ {id:'h2',mem:1,cat:'Pháp lý – Đầu tư',lv:'Cần trong tháng 12',when:'Hôm qua',helpers:3,hp:[4],t:'Tư vấn hồ sơ ưu đãi đầu tư cho xưởng mới',d:'Dự án mở rộng xưởng tại Bình Dương năm 2027.'},
+ {id:'h3',anon:true,br:'Gia Định',cat:'Nhân sự',lv:'Cần lời khuyên',when:'2 ngày trước',helpers:7,hp:[3,4,6],t:'Giữ chân nhân sự chủ chốt khi bị đối thủ săn',d:'Hai trưởng phòng vừa nhận lời mời lương cao hơn 40%. Mình nên làm gì trong tuần này?'},
+ {id:'h4',mem:2,cat:'Mặt bằng',lv:'Trong quý 1/2027',when:'3 ngày trước',helpers:5,hp:[6],t:'Tìm mặt bằng 150 m² ở Quận 7',d:'Ưu tiên mặt tiền, gần khu văn phòng, thuê dài hạn.'},
+ {id:'h5',mem:5,cat:'Tài chính',lv:'Không gấp',when:'Tuần trước',helpers:2,hp:[],t:'Giới thiệu ngân hàng cho vay mua 6 xe tải',d:'Cần lãi suất ưu đãi, ân hạn gốc 6 tháng.'},
+ {id:'h6',mem:3,cat:'Phân phối',lv:'',when:'Tháng trước',helpers:6,hp:[5],t:'Tìm đại lý điện mặt trời ở Cần Thơ',d:'Cần 2–3 đại lý có đội lắp đặt.',solved:'Đã giải quyết: anh Tâm (Chi hội số 03) giới thiệu 2 đại lý, đã ký hợp đồng.'}];
+const LEAD=[[4,480],[6,410],[3,365]];
+const MATCH=[{mem:2,score:92,t:'Mộc Hà cần máy đóng gói cà phê hạt',why:'Khớp “Robot gắp – xếp” bạn cung cấp'},{mem:6,score:81,t:'Hải Đăng Land cần hệ thống bãi xe tự động',why:'Khớp ngành Cơ khí – Tự động hoá'},{mem:3,score:74,t:'Bảo Lê Solar tìm xưởng gia công khung giá đỡ pin',why:'Khớp “Cơ khí chính xác” trong hồ sơ'}];
+const PAST=[{t:'Cà phê kết nối tháng 11 · Thủ Đức',photos:48,deals:5,story:'s1'},{t:'Xuân yêu thương 2026',photos:120,deals:0,story:'s5'},{t:'Tọa đàm Marketing thời AI',photos:36,deals:3,story:'s4'}];
+
+
+const postCard=p=>{const a=mem(p.mem),li=S.liked[p.title];return `<div class="card"><div class="row sb" style="gap:8px;flex-wrap:wrap"><span class="row" style="gap:8px"><span class="tag ${p.k}">${KN[p.k]}</span>${p.done?'<span class="st ok" style="background:var(--soft)">Đã chốt nhờ YBA Connect</span>':''}</span><span class="m">${esc(p.when)}</span></div>
+<div class="t" style="margin:8px 0 4px;font-size:16px">${esc(p.title)}</div><div class="m">${esc(p.desc)}</div>
+${p.val||p.dl?`<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${p.val?`<span class="badge2">Giá trị: ${esc(p.val)}</span>`:''}${p.dl?`<span class="badge2 warn">${esc(p.dl)}</span>`:''}</div>`:''}
+<div class="row sb" style="margin-top:10px;gap:8px"><button class="chip row" style="gap:6px;padding-left:4px" data-mem="${a.id}">${avs([a.id])}${esc(a.name.split(' ').slice(-2).join(' '))}</button><span class="row" style="gap:6px"><span class="m">${(p.int||0)+(li?1:0)} quan tâm</span>${p.done?'':`<button class="btn ${li?'':'y'}" data-like="${esc(p.title)}">${li?'Đã quan tâm':'Quan tâm'}</button>`}</span></div></div>`};
+
+const screens={
+home(){const me=MEM[0];return `<div class="top"><div class="row sb"><div><small>Hội Doanh nhân trẻ TP.HCM</small><h2>Chào anh Khoa</h2></div><div class="row" style="gap:8px"><button class="btn" style="width:44px;padding:0" aria-label="Thông báo">${ic('bell')}</button><button class="btn" style="width:44px;padding:0;font-weight:700" data-tab="profile" aria-label="Hồ sơ của tôi">KM</button></div></div>
+<div class="rings">${ST.map(s=>{const a=mem(s.mem);return `<button class="ringb" data-story="${s.id}"><span class="ring" style="background:conic-gradient(${BRC[a.br]},#fff,${BRC[a.br]})"><span class="av" style="background:${pc(a)};color:#fff;width:54px;height:54px;border:3px solid var(--blue)">${a.ini}</span></span><span>${a.name.split(' ').pop()}</span></button>`}).join('')}</div></div>
+<div class="pad">
+<div class="card pts"><div class="row sb"><div><div class="m">Điểm kết nối của bạn</div><div style="font-size:26px;font-weight:700;line-height:1.2">${S.pts} <span class="m" style="font-size:14px">điểm · hạng Bạc</span></div></div><span class="medal" aria-hidden="true">${ic('star')}</span></div><div class="prog"><i style="width:${Math.min(100,S.pts/5)}%"></i></div><div class="m" style="margin-top:6px">Còn ${Math.max(0,500-S.pts)} điểm lên hạng Vàng · giúp đỡ +20, dự sự kiện +10, chia sẻ câu chuyện +30</div></div>
+<div class="h3">Hôm nay dành cho bạn</div>
+<div class="hs">
+ <button class="card mini" data-tab="trade"><span class="kind">Cơ hội phù hợp ${MATCH[0].score}%</span><span class="t">${MATCH[0].t}</span><span class="m">${MATCH[0].why}</span></button>
+ <button class="card mini" data-tab="help"><span class="kind" style="background:light-dark(#fde8e8,#4a1f1f);color:light-dark(#9b1c1c,#ffb4b4)">Cần giúp gấp</span><span class="t">${HELP[0].t}</span><span class="m">${HELP[0].helpers} hội viên đang giúp · bạn có thể là người tiếp theo</span></button>
+ <button class="card mini" data-ev="e1"><span class="kind">Sự kiện · còn ${EV[0].seats-EV[0].regd} chỗ</span><span class="t">${EV[0].t}</span><span class="m">${EV[0].going.length} người quen của bạn sẽ đi</span></button>
+</div>
+${S.paid?'':`<div class="card row sb"><div><div class="warn" style="font-size:14px">Hội phí 2027 chưa đóng</div><div class="m">Hạn 31/01/2027</div></div><button class="btn y" data-tab="dues">Đóng ngay</button></div>`}
+<div class="qa"><button data-tab="members">${ic('users')}Danh bạ</button><button data-tab="dues">${ic('dues')}Hội phí</button><button data-tab="profile">${ic('me')}Trang tôi</button><button data-scroll="deal">${ic('gift')}Ưu đãi</button></div>
+<div class="h3 row sb">Câu chuyện của tuần <button class="chip" data-tab="stories">Xem thêm</button></div>${storyHero(ST[0])}
+<div class="h3" id="deal">Ưu đãi giữa hội viên</div><div class="card"><div class="t">Giảm 15% tư vấn pháp lý doanh nghiệp</div><div class="m">Văn phòng Luật Ngọc Lan · Chi hội Gia Định</div></div></div>`},
+members(){const q=S.q.trim().toLowerCase();const list=MEM.filter(m=>(S.br==='all'||(S.br==='other'?!['Thủ Đức','Gia Định'].includes(m.br):m.br===S.br))&&(!q||[m.name,m.co,m.field,...m.give].join(' ').toLowerCase().includes(q)));
+return `<div class="top"><small>12 chi hội · ${MEM.length} hội viên mẫu</small><h2>Danh bạ hội viên</h2></div><div class="pad">
+<label class="search">${ic('search')}<input id="q" value="${esc(S.q)}" placeholder="Tên, công ty, sản phẩm…" aria-label="Tìm hội viên"></label>
+<div class="chips" style="margin-bottom:12px">${[['all','Tất cả'],['Thủ Đức','Thủ Đức'],['Gia Định','Gia Định'],['other','10 chi hội khác']].map(([v,l])=>`<button class="chip" data-br="${v}" aria-pressed="${S.br===v}">${l}</button>`).join('')}</div>
+${list.length?list.map(m=>`<button class="card row" style="width:100%;border:0;text-align:left" data-mem="${m.id}"><span class="av" style="background:${pc(m)};color:#fff">${m.ini}</span><span style="flex:1"><span class="t" style="display:block">${m.name}</span><span class="m" style="display:block">${m.pos} · ${m.co}</span><span class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><span class="tag">${m.field}</span><span class="tag" style="background:${BRC[m.br]};color:#fff">Chi hội ${short(m.br)}</span></span></span></button>`).join(''):`<p class="m" style="text-align:center;padding:30px 0">Không tìm thấy hội viên phù hợp. Thử từ khoá khác.</p>`}</div>`},
+profile(){const m=mem(S.mem||1),own=m.id===1,c=pc(m),bc=BRC[m.br],cov=COV[m.cover][1].replace('PC',c);
+return `<div class="wall" style="--pc:${c};--pc2:color-mix(in srgb,${c} 13%,var(--card))">
+<div class="cover" style="background:${cov}"><div class="row sb"><button class="btn" style="width:44px;padding:0;border-color:rgba(255,255,255,.6);color:#fff" data-tab="${own?'home':'members'}" aria-label="Quay lại">${ic('back')}</button><span class="ribbon" style="background:${bc}">Chi hội ${short(m.br)}</span></div><div class="wm" aria-hidden="true">${m.field}</div></div>
+<div class="pad" style="padding-top:0"><div class="card head ${m.layout}">
+ <div class="av big" style="background:${c}">${m.ini}</div>
+ <div><div class="t" style="font-size:20px">${m.name}</div><div class="m">${m.pos} · ${m.co}</div></div>
+ ${m.slogan?`<p class="slogan">“${esc(m.slogan)}”</p>`:''}
+ <div class="chips"><span class="badge">${m.field}</span><span class="badge">Hội viên ${m.years} năm</span>${m.badges.map(b=>`<span class="badge">${b}</span>`).join('')}</div>
+ ${own?`<div class="row" style="gap:8px;width:100%"><button class="btn pcb" style="flex:1" data-cust="1">Tuỳ biến trang</button><button class="btn" style="flex:1" data-mem="2">Xem trang khác</button></div>`:`<div class="row" style="gap:8px;width:100%"><button class="btn pcb" style="flex:1">Gọi</button><button class="btn pcb" style="flex:1">Nhắn Zalo</button><button class="btn" style="flex:1">Lưu danh thiếp</button></div>`}
+</div>
+${m.show.help&&m.help?`<div class="help"><div class="row sb" style="gap:8px"><span class="sec" style="margin:0">Đang cần hỗ trợ</span><span class="badge" style="background:var(--card)">${m.help.lv}</span></div><div class="t" style="margin:8px 0 4px">${m.help.t}</div><div class="m">${m.help.d}</div>
+ ${own?`<div class="m" style="margin-top:8px">3 hội viên đã đề nghị giúp · xem trong Tin nhắn</div>`:`<button class="btn ${S.helped[m.id]?'':'pcb'} full" style="margin-top:10px" data-help="${m.id}">${S.helped[m.id]?'Đã gửi đề nghị hỗ trợ':'Tôi có thể giúp'}</button>`}</div>`:''}
+${m.show.prod?`<div class="card"><div class="sec">Ngành nghề &amp; sản phẩm</div><div class="prods">${m.prods.map(([a,b])=>`<div class="prod"><div style="font-size:14px;font-weight:600">${a}</div><div class="m">${b}</div></div>`).join('')}</div></div>`:''}
+<div class="card"><div class="sec">Mong muốn kết nối</div><div class="chips">${m.need.map(x=>`<span class="tag buy">${x}</span>`).join('')}</div><div class="sec" style="margin-top:12px">Có thể hỗ trợ hội viên</div><div class="chips">${m.give.map(x=>`<span class="tag co">${x}</span>`).join('')}</div></div>
+${m.show.wall?`<div class="card"><div class="sec">Tường</div>${own?`<div class="row" style="gap:8px;margin-bottom:6px"><input id="wp" aria-label="Viết lên tường" placeholder="Chia sẻ tin mới với hội viên…" style="flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--soft);font-size:16px"><button class="btn pcb" data-wpost="1">Đăng</button></div>`:''}
+ ${m.wall.length?m.wall.map(p=>`<div class="post"><div class="m">${esc(p.w)}</div><div style="font-size:14px">${esc(p.x)}</div></div>`).join(''):'<p class="m" style="margin:0">Chưa có bài đăng.</p>'}</div>`:''}
+<p class="m" style="padding:0 4px">Số điện thoại và email chỉ hiện với hội viên đã đăng nhập; mỗi người tự chọn mức công khai.</p></div></div>`},
+activate(){
+ if(S.act===0)return `<div class="top"><small>Bước 1/3</small><h2>Nhận link kích hoạt</h2></div><div class="pad">
+ <p class="m" style="margin:4px 2px 10px">Ban quản trị Hội đã tạo tài khoản cho anh và gửi link qua Zalo, SMS và email:</p>
+ <div class="card"><div class="row" style="margin-bottom:8px"><span class="av" style="background:var(--y);color:#fff;width:40px;height:40px;font-size:12px">YBA</span><div><div class="t">YBA TP.HCM</div><div class="m">Zalo OA · 09:12</div></div></div>
+ <div style="font-size:14px">Chào anh Nguyễn Minh Khoa, tài khoản YBA Connect của anh (Chi hội Thủ Đức) đã được tạo. Bấm link để kích hoạt và đặt mật khẩu: <span style="color:var(--y);font-weight:600;overflow-wrap:anywhere">ybahcm.vn/kich-hoat/7Kq2xT</span>. Link chỉ dùng một lần và hết hạn sau 72 giờ.</div></div>
+ <button class="btn y full" data-act="1" style="min-height:52px">Mở link kích hoạt</button></div>`;
+ if(S.act===1)return `<div class="top"><small>Bước 2/3</small><h2>Đặt mật khẩu của anh</h2></div><div class="pad">
+ <div class="card"><div class="kv"><span>Họ tên</span><span>Nguyễn Minh Khoa</span><span>Đăng nhập</span><span>0903 xxx 247</span><span>Mã HV</span><span>YBA-TD-0247</span><span>Chi hội</span><span>Thủ Đức</span></div></div>
+ <form id="pwf" class="card fld"><label for="pw1">Mật khẩu mới</label><input type="password" id="pw1" autocomplete="new-password"><label for="pw2">Nhập lại mật khẩu</label><input type="password" id="pw2" autocomplete="new-password">
+ <ul class="rules"><li data-r="len">Ít nhất 8 ký tự</li><li data-r="up">Có chữ in hoa</li><li data-r="num">Có chữ số</li><li data-r="eq">Hai lần nhập khớp nhau</li></ul>
+ <button class="btn y full" id="pwbtn" disabled style="min-height:52px">Kích hoạt tài khoản</button></form>
+ <p class="m" style="padding:0 4px">Mật khẩu tạm của admin không còn dùng được sau bước này; admin cũng không xem được mật khẩu của anh.</p></div>`;
+ return `<div class="top"><small>Bước 3/3</small><h2>Tài khoản đã kích hoạt</h2></div><div class="pad">
+ <div class="card" style="text-align:center;padding:24px 14px"><div class="av" style="width:72px;height:72px;margin:0 auto 10px;background:var(--y);color:#fff">${ic('check')}</div><div class="t">Chào mừng anh Khoa đến với YBA Connect</div><div class="m" style="margin-top:6px">Lần sau đăng nhập bằng số điện thoại và mật khẩu, hoặc Face ID / vân tay. Quên mật khẩu thì nhận lại link qua Zalo hoặc SMS.</div></div>
+ <button class="btn y full" data-design="1" style="min-height:52px;margin-bottom:8px">Thiết kế trang cá nhân</button><button class="btn full" data-tab="home">Vào trang chủ</button>
+ <button class="chip" style="margin-top:12px" data-act="0">Xem lại từ đầu</button></div>`},
+events(){
+ if(S.ev){const e=EV.find(x=>x.id===S.ev),r=S.reg[e.id],n=e.regd+(r?1:0);
+ return `<div class="evhero" style="background:${COV[e.cover][1].replace('PC',e.color)}"><div class="row sb"><button class="btn" style="width:44px;padding:0;border-color:rgba(255,255,255,.6);color:#fff" data-evback="1" aria-label="Quay lại">${ic('back')}</button><span class="ribbon">${e.kind}</span></div><div><div class="cd">${e.d} ${e.mo}</div><h2 style="margin:4px 0 0;font-size:22px;line-height:1.2">${e.t}</h2><small style="color:#e6eeff">${e.scope}</small></div></div><div class="pad">
+ ${r?`<div class="ticket"><div class="t">Vé điện tử của bạn</div><div class="qr" role="img" aria-label="Mã QR check-in"></div><div class="m">Đưa mã này khi check-in · đã cộng 10 điểm kết nối</div></div>`:''}
+ <div class="card"><div class="kv"><span>Thời gian</span><span>${e.time}</span><span>Địa điểm</span><span>${e.place}</span><span>Phí</span><span>${e.fee}</span></div><div class="row sb" style="margin-top:10px"><span class="m">${n}/${e.seats} chỗ đã đăng ký</span><span class="warn" style="font-size:13px">${e.seats-n<=25?'Sắp hết chỗ':''}</span></div><div class="prog"><i style="width:${Math.round(n/e.seats*100)}%"></i></div></div>
+ <div class="card"><div class="sec">Ai sẽ đi</div><div class="row">${avs(e.going)}<span class="m">${e.going.map(i=>mem(i).name.split(' ').pop()).join(', ')} và ${n-e.going.length} hội viên khác</span></div></div>
+ <div class="card"><div class="sec">${e.k==='pg'?'Nội dung chương trình':'Diễn biến'}</div>${e.agenda.map((a,i)=>`<div class="agi"><span class="adot"></span><span>${a}</span></div>`).join('')}</div>
+ <button class="btn ${r?'':'y'} full" data-reg="${e.id}" style="min-height:52px;font-size:15px">${r?'Huỷ đăng ký':'Đăng ký tham gia · +10 điểm'}</button></div>`}
+ const f=EV[1],fn=f.regd+(S.reg[f.id]?1:0);
+ const list=EV.filter(e=>(S.ef==='all'||(S.ef==='mine'?S.reg[e.id]:e.k===S.ef))&&(S.em==='all'||e.mo===S.em));
+ return `<div class="top"><small>Của chi hội và toàn hội</small><h2>Sự kiện &amp; chương trình</h2></div><div class="pad">
+ <button class="evhero big" data-ev="${f.id}" style="background:${COV[f.cover][1].replace('PC',f.color)}"><span class="row sb" style="width:100%"><span class="ribbon">Nổi bật</span><span class="cdn"><b>${daysTo(f)}</b> ngày nữa</span></span><span style="text-align:left"><span class="cd">${f.d} ${f.mo} · ${f.scope}</span><span style="display:block;font-size:21px;font-weight:700;line-height:1.2;margin:4px 0 8px">${f.t}</span><span class="row">${avs(f.going)}<span style="font-size:13px">${fn} người đã đăng ký</span></span></span></button>
+ <div class="chips" style="margin:14px 0 8px">${[['all','Tất cả tháng'],['Th12','Tháng 12'],['Th01','Tháng 1'],['Th03','Tháng 3']].map(([v,l])=>`<button class="chip" data-em="${v}" aria-pressed="${S.em===v}">${l}</button>`).join('')}</div>
+ <div class="chips" style="margin-bottom:12px">${[['all','Tất cả'],['ev','Sự kiện'],['pg','Chương trình'],['mine','Đã đăng ký']].map(([v,l])=>`<button class="chip" data-ef="${v}" aria-pressed="${S.ef===v}">${l}</button>`).join('')}</div>
+ ${list.length?list.map(evRow).join(''):'<p class="m" style="text-align:center;padding:24px 0">Chưa có mục nào. Đăng ký một sự kiện để thấy ở đây.</p>'}
+ <div class="h3">Đã diễn ra</div>
+ <div class="hs">${PAST.map(p=>`<button class="card mini past" data-story="${p.story}"><span class="phgrid" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="t">${p.t}</span><span class="m">${p.photos} ảnh · ${p.deals} kết nối mới · đọc câu chuyện</span></button>`).join('')}</div></div>`},
+trade(){const list=S.posts.filter(p=>S.tt==='all'||p.k===S.tt);return `<div class="top"><div class="row sb"><div><small>Cần mua · Cần bán · Hợp tác</small><h2>Giao thương</h2></div><button class="btn y" data-sheet="trade">+ Đăng tin</button></div>
+<div class="statrow"><div><b>23</b><span>thương vụ chốt tháng này</span></div><div><b>4,2 tỷ ₫</b><span>giá trị giữa hội viên</span></div><div><b>${S.posts.length}</b><span>tin đang mở</span></div></div></div><div class="pad">
+<div class="h3" style="margin-top:4px">Phù hợp với bạn</div>
+<div class="hs">${MATCH.map((x,i)=>{const a=mem(x.mem);return `<div class="card mini"><span class="row sb"><span class="row" style="gap:8px">${avs([a.id])}<span class="m">${a.name}</span></span><span class="score" style="background:conic-gradient(var(--y) ${x.score*3.6}deg,var(--soft) 0)"><span>${x.score}%</span></span></span><span class="t">${x.t}</span><span class="m">${x.why}</span><button class="btn ${S.coffee['m'+i]?'':'y'}" data-coffee="m${i}">${S.coffee['m'+i]?'Đã gửi lời mời':'Hẹn cà phê 1-1'}</button></div>`}).join('')}</div>
+<div class="chips" style="margin:12px 0">${[['all','Tất cả'],['buy','Cần mua'],['sell','Cần bán'],['co','Hợp tác']].map(([v,l])=>`<button class="chip" data-tt="${v}" aria-pressed="${S.tt===v}">${l}</button>`).join('')}</div>
+${list.map(postCard).join('')||'<p class="m">Chưa có tin nào ở mục này.</p>'}</div>`},
+help(){const list=HELP.filter(h=>S.hf==='all'||(S.hf==='done'?h.solved:(!h.solved&&(S.hf==='urgent'?h.lv==='Gấp':true))));
+return `<div class="top"><div class="row sb"><div><small>Hội viên giúp hội viên</small><h2>Tương trợ</h2></div><button class="btn y" data-sheet="help">+ Nhờ giúp</button></div>
+<div class="statrow"><div><b>38</b><span>vấn đề được giải quyết tháng này</span></div><div><b>2,4 giờ</b><span>đến lời giúp đầu tiên</span></div></div></div><div class="pad">
+<div class="card"><div class="sec">Người truyền lửa tháng 11</div>${LEAD.map(([id,p],i)=>{const a=mem(id);return `<div class="row" style="padding:6px 0"><span class="rank">${i+1}</span>${avs([id])}<span style="flex:1"><span class="t" style="display:block;font-size:14px">${a.name}</span><span class="m">Chi hội ${short(a.br)}</span></span><b>${p} điểm</b></div>`}).join('')}</div>
+<div class="chips" style="margin:12px 0">${[['all','Đang cần giúp'],['urgent','Gấp'],['done','Đã giải quyết']].map(([v,l])=>`<button class="chip" data-hf="${v}" aria-pressed="${S.hf===v}">${l}</button>`).join('')}</div>
+${list.map(h=>{const a=h.anon?null:mem(h.mem),own=h.mem===1&&!h.anon,on=S.helped[h.id];
+return `<div class="card hcard"><div class="row sb" style="gap:8px;flex-wrap:wrap"><span class="kind">${h.cat}</span>${h.solved?'<span class="st ok" style="background:var(--soft)">Đã giải quyết</span>':`<span class="urg ${h.lv==='Gấp'?'hot':''}">${h.lv}</span>`}</div>
+<div class="t" style="margin:8px 0 4px;font-size:16px">${esc(h.t)}</div><div class="m">${esc(h.d)}</div>
+<div class="row" style="margin-top:10px">${a?`${avs([a.id])}<span class="m">${a.name} · Chi hội ${short(a.br)} · ${h.when}</span>`:`<span class="av" style="width:32px;height:32px;font-size:12px">?</span><span class="m">Hội viên ẩn danh · Chi hội ${short(h.br)} · ${h.when}</span>`}</div>
+${h.solved?`<div class="solved">${esc(h.solved)}</div>`:`<div class="row sb" style="margin-top:10px;gap:8px"><span class="row" style="gap:6px">${avs(h.hp)}<span class="m">${h.helpers+(on?1:0)} người đang giúp</span></span>${own?'<span class="m">Tin của bạn</span>':`<span class="row" style="gap:6px"><button class="btn" data-refer="${h.id}" aria-label="Giới thiệu người khác giúp">${S.referred[h.id]?'Đã giới thiệu':'Giới thiệu'}</button><button class="btn ${on?'':'y'}" data-helpq="${h.id}">${on?'Đã nhận giúp':'Tôi giúp được'}</button></span>`}</div>`}</div>`}).join('')}
+<p class="m" style="padding:0 4px">Vấn đề nhạy cảm (nhân sự, tài chính, gia đình) có thể đăng ẩn danh; chỉ Ban Tương trợ thấy người đăng.</p></div>`},
+stories(){
+ if(S.story){const s=ST.find(x=>x.id===S.story),a=mem(s.mem),f=S.fire[s.id],t=S.thx[s.id];
+ return `<div class="evhero" style="background:${COV[s.cover][1].replace('PC',pc(a))}"><div class="row sb"><button class="btn" style="width:44px;padding:0;border-color:rgba(255,255,255,.6);color:#fff" data-storyback="1" aria-label="Quay lại">${ic('back')}</button><span class="ribbon">${s.cat}</span></div><h2 style="margin:0;font-size:22px;line-height:1.25">${s.t}</h2></div><div class="pad">
+ <div class="row" style="margin:4px 0 12px">${avs([a.id])}<span style="flex:1"><span class="t" style="display:block;font-size:14px">${a.name}</span><span class="m">${a.co} · Chi hội ${short(a.br)} · ${s.read} phút đọc</span></span><button class="chip" data-mem="${a.id}">Xem trang</button></div>
+ <div class="card story">${s.body.map(p=>`<p>${p}</p>`).join('')}</div>
+ <div class="row" style="gap:8px;margin-bottom:10px"><button class="react ${f?'on':''}" data-fire="${s.id}">${ic('fire')} Truyền lửa · ${s.fire+(f?1:0)}</button><button class="react ${t?'on':''}" data-thx="${s.id}">${ic('heart')} Cảm ơn · ${s.thx+(t?1:0)}</button><span class="m">${ic('chat')} ${s.cmt}</span></div>
+ <button class="btn y full" data-mem="${a.id}" style="min-height:50px">Kết nối với ${a.name.split(' ').pop()}</button></div>`}
+ const cats=['Tất cả',...new Set(ST.map(s=>s.cat))];const list=ST.filter(s=>S.sc==='Tất cả'||s.cat===S.sc);
+ return `<div class="top"><div class="row sb"><div><small>Hội viên kể chuyện hội viên</small><h2>Câu chuyện</h2></div><button class="btn y" data-sheet="story">+ Viết</button></div></div><div class="pad">
+ ${storyHero(ST[0])}
+ <div class="chips" style="margin:12px 0">${cats.map(c=>`<button class="chip" data-sc="${c}" aria-pressed="${S.sc===c}">${c}</button>`).join('')}</div>
+ ${list.map(s=>{const a=mem(s.mem);return `<button class="card scard" data-story="${s.id}"><span class="sthumb" style="background:${COV[s.cover][1].replace('PC',pc(a))}" aria-hidden="true"></span><span style="flex:1"><span class="kind">${s.cat}</span><span class="t" style="display:block;margin:6px 0 4px">${s.t}</span><span class="m" style="display:block">${a.name} · ${s.read} phút đọc</span><span class="m" style="display:flex;gap:10px;margin-top:4px;align-items:center">${ic('fire')}${s.fire+(S.fire[s.id]?1:0)} ${ic('chat')}${s.cmt}</span></span></button>`}).join('')}
+ <div class="card" style="background:var(--soft);border:1.5px dashed var(--line)"><div class="t">Bạn có câu chuyện nào muốn kể?</div><div class="m">Một thương vụ nhờ hội, một lần vấp ngã, một chuyến thiện nguyện… Mỗi câu chuyện được duyệt cộng 30 điểm kết nối.</div><button class="btn y" style="margin-top:10px" data-sheet="story">Viết câu chuyện</button></div></div>`},
+dues(){return `<div class="top"><small>Nguyễn Minh Khoa · Chi hội Thủ Đức</small><h2>Hội phí</h2></div><div class="pad">
+<div class="card"><div class="row sb"><span class="m">Hội phí năm 2027</span><span class="tag ${S.paid?'co':'sell'}">${S.paid?'Đã đóng':'Chưa đóng'}</span></div><div style="font-size:30px;font-weight:700;margin:4px 0">2.000.000 ₫</div><div class="m">Kỳ 01–12/2027 · hạn 31/01/2027 · thu qua Chi hội Thủ Đức</div></div>
+${S.paid?`<div class="card"><div class="t ok">Cảm ơn anh đã hoàn thành hội phí</div><div class="m">Biên nhận điện tử đã gửi qua email và Zalo. Thẻ hội viên gia hạn đến 31/12/2027.</div><button class="btn" style="margin-top:10px" data-unpay="1">Xem lại demo</button></div>`:
+`<div class="h3">Chọn cách thanh toán</div>${[['qr','Chuyển khoản VietQR','Quét mã, hệ thống tự đối soát'],['wallet','Ví điện tử / thẻ','MoMo, ZaloPay, VNPay, ATM, Visa'],['cash','Tiền mặt tại chi hội','Thủ quỹ chi hội xác nhận trên app']].map(([v,l,s])=>`<button class="opt" data-method="${v}" aria-pressed="${S.method===v}"><span><span class="t" style="display:block;font-size:14px">${l}</span><span class="m">${s}</span></span><span class="dot"></span></button>`).join('')}
+<button class="btn y full" data-pay="1" style="min-height:52px;font-size:15px">Thanh toán 2.000.000 ₫</button>`}
+<div class="h3">Lịch sử</div><div class="card">${[['Hội phí 2026','12/01/2026'],['Quỹ hoạt động chi hội 2026','12/01/2026'],['Vé Gala 2025','02/12/2025'],['Hội phí 2025','20/01/2025']].map(([a,b],i)=>`<div class="row sb" style="padding:8px 0;${i?'border-top:1px solid var(--line)':''};font-size:14px"><span>${a}</span><span class="ok">${b}</span></div>`).join('')}</div></div>`}
+};
+const NOTES={
+home:['Trang chủ','Mỗi hội viên mở app là thấy ngay thẻ hội viên số, việc cần làm và tin mới của chi hội.',['Thẻ hội viên có QR để điểm danh sự kiện','Nhắc hội phí còn hạn, bấm là đóng','Tin giao thương và sự kiện của chi hội mình và toàn hội','Thông báo đẩy từ Ban chấp hành']],
+members:['Danh bạ hội viên','Tìm đối tác trong 12 chi hội theo tên, công ty, sản phẩm hoặc ngành nghề.',['Lọc theo chi hội, ngành, quy mô, khu vực','Gõ thử “kho”, “luật” hoặc “phần mềm” vào ô tìm','Bấm một hội viên để mở hồ sơ']],
+activate:['Kích hoạt tài khoản','Admin tạo tài khoản lần đầu, hệ thống gửi link đăng nhập; hội viên tự đặt mật khẩu của mình.',['Link gửi qua Zalo OA, SMS và email, dùng một lần, hết hạn sau 72 giờ','Thử đặt mật khẩu: các điều kiện sáng lên khi đạt','Đặt xong là vào thẳng bước thiết kế trang cá nhân','Admin không biết mật khẩu; quên thì xin lại link']],
+profile:['Trang cá nhân','Trang của mỗi hội viên là tường giới thiệu: ngành nghề, sản phẩm, mong muốn kết nối và việc đang cần hỗ trợ.',['Bấm “Tuỳ biến trang”: đổi giao diện, hoạ tiết bìa, bố cục, ẩn hiện từng mục','Giao diện “Theo màu chi hội”: mỗi chi hội một màu, nhìn là biết người đó từ chi hội nào','Bấm “Xem trang khác” để xem trang của chị Hà (Gia Định, màu cam) và các hội viên khác','Hội viên khác bấm “Tôi có thể giúp” để nhận việc cần hỗ trợ','Gọi, nhắn Zalo, lưu danh bạ một chạm','Mục “Đang tìm” và “Có thể hỗ trợ” dùng để gợi ý ghép nối','Hội viên tự chọn thông tin nào được công khai']],
+events:['Sự kiện & chương trình','Làm người ta muốn đi: thấy ai quen sẽ đến, còn bao nhiêu chỗ, còn mấy ngày.',['Sự kiện nổi bật có đếm ngược và danh sách người quen sẽ đi','Lọc theo tháng và loại: sự kiện, chương trình, đã đăng ký','Đăng ký có vé QR và +10 điểm kết nối','Mục “Đã diễn ra”: album ảnh, số kết nối mới, câu chuyện sau sự kiện']],
+trade:['Kết nối giao thương','Không chỉ là bảng tin: hệ thống chủ động ghép cơ hội và cho thấy kết quả thật.',['“Phù hợp với bạn”: điểm khớp % dựa trên hồ sơ, bấm “Hẹn cà phê 1-1”','Mỗi tin có giá trị ước tính, hạn chót, số người quan tâm','Nhãn “Đã chốt nhờ YBA Connect” và thống kê thương vụ trong tháng','Bấm “+ Đăng tin” để thử đăng tin mới']],
+help:['Tương trợ','Nơi hội viên nói ra khó khăn và được anh chị em trong hội giúp, kể cả ẩn danh.',['Bấm “Tôi giúp được” (+20 điểm) hoặc “Giới thiệu” người phù hợp','Bảng “Người truyền lửa” vinh danh người giúp nhiều nhất tháng','Lọc Gấp / Đã giải quyết để thấy kết quả thật','Thử “+ Nhờ giúp” với lựa chọn đăng ẩn danh']],
+stories:['Câu chuyện','Chuyện thật của hội viên là thứ giữ người ta ở lại với hội.',['Vòng tròn câu chuyện trên Trang chủ, viền màu theo chi hội','Câu chuyện của tuần, lọc theo chủ đề: hợp tác, khởi nghiệp, thất bại, thiện nguyện','Thả “Truyền lửa”, “Cảm ơn”, rồi “Kết nối với tác giả”','Viết câu chuyện được duyệt +30 điểm']],
+dues:['Hội phí','Đóng phí ngay trên app, chi hội và Hội thấy tiến độ theo thời gian thực.',['VietQR, ví điện tử hoặc tiền mặt qua thủ quỹ chi hội','Tự gạch nợ, gửi biên nhận điện tử','Bấm “Thanh toán” để xem trạng thái sau khi đóng']]
+};
+const TABS=[['home','Trang chủ','home'],['events','Sự kiện','cal'],['trade','Giao thương','trade'],['help','Tương trợ','hand'],['stories','Câu chuyện','book']];
+const ALL=[['activate','Kích hoạt tài khoản'],['home','Trang chủ'],['members','Danh bạ'],['profile','Hồ sơ'],['events','Sự kiện & chương trình'],['trade','Giao thương'],['help','Tương trợ'],['stories','Câu chuyện'],['dues','Hội phí']];
+const scr=document.getElementById('scr'),notes=document.getElementById('notes');
+
+function sheet(){
+ if(S.sheet==='help')return `<div class="sheet"><form id="hf"><div class="row sb"><div class="t" style="font-size:17px">Nhờ hội viên giúp</div><button type="button" class="btn" data-close="1">Đóng</button></div>
+ <label for="hc">Lĩnh vực</label><select id="hc"><option>Pháp lý</option><option>Tài chính</option><option>Nhân sự</option><option>Mặt bằng</option><option>Sản xuất</option><option>Gia đình – cân bằng</option></select>
+ <label for="ht">Bạn đang gặp vấn đề gì?</label><input id="ht" required placeholder="VD: Cần người tư vấn gọi vốn vòng đầu">
+ <label for="hd">Chi tiết</label><textarea id="hd" rows="3"></textarea>
+ <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="ha" style="width:auto"> Đăng ẩn danh</label>
+ <button class="btn y full" style="margin-top:12px">Gửi đến hội viên</button></form></div>`;
+ if(S.sheet==='story')return `<div class="sheet"><form id="sf"><div class="row sb"><div class="t" style="font-size:17px">Viết câu chuyện</div><button type="button" class="btn" data-close="1">Đóng</button></div>
+ <label for="sc2">Chủ đề</label><select id="sc2">${[...new Set(ST.map(s=>s.cat))].map(c=>`<option>${c}</option>`).join('')}</select>
+ <label for="st2">Tiêu đề</label><input id="st2" required placeholder="VD: Hợp đồng đầu tiên nhờ một buổi gala">
+ <label for="sb2">Câu chuyện của bạn</label><textarea id="sb2" rows="5"></textarea>
+ <button class="btn y full" style="margin-top:12px">Gửi duyệt · +30 điểm</button></form></div>`;
+ return `<div class="sheet"><form id="pf"><div class="row sb"><div class="t" style="font-size:17px">Đăng tin giao thương</div><button type="button" class="btn" data-close="1">Đóng</button></div>
+<label for="pk">Loại tin</label><select id="pk"><option value="buy">Cần mua</option><option value="sell">Cần bán</option><option value="co">Hợp tác</option></select>
+<label for="pt">Tiêu đề</label><input id="pt" required placeholder="VD: Tìm xưởng in ấn bao bì">
+<label for="pd">Mô tả ngắn</label><textarea id="pd" rows="3" placeholder="Số lượng, khu vực, thời gian…"></textarea>
+<button class="btn y full" style="margin-top:14px">Đăng tin</button></form></div>`}
+function custSheet(){const m=MEM[0];
+ const grp=(title,items,key)=>`<div class="sec" style="margin:12px 0 6px">${title}</div><div class="chips">${items}</div>`;
+ return `<div class="sheet"><div class="half"><div class="row sb"><div class="t" style="font-size:17px">Tuỳ biến trang cá nhân</div><button class="btn" data-close="1">Xong</button></div>
+ ${grp('Giao diện',Object.entries(STY).map(([k,n])=>`<button class="sw" data-sty="${k}" aria-pressed="${m.style===k}"><span class="cdot" style="background:${k==='branch'?BRC[m.br]:STC[k]}"></span>${n}</button>`).join(''))}
+ <p class="m" style="margin:6px 0 0">“Theo màu chi hội”: trang mang màu Chi hội ${short(m.br)}, người xem nhận ra ngay anh thuộc chi hội nào. Giao diện khác vẫn giữ nhãn màu chi hội trên ảnh bìa.</p>
+ ${grp('Hoạ tiết ảnh bìa',Object.entries(COV).map(([k,v])=>`<button class="sw" data-cov="${k}" aria-pressed="${m.cover===k}"><span class="cdot" style="border-radius:4px;background:${v[1].replace('PC',pc(m))}"></span>${v[0]}</button>`).join(''))}
+ ${grp('Bố cục',[['center','Căn giữa'],['left','Căn trái']].map(([k,n])=>`<button class="sw" data-lay="${k}" aria-pressed="${m.layout===k}">${n}</button>`).join(''))}
+ ${grp('Hiển thị trên trang',[['help','Đang cần hỗ trợ'],['prod','Sản phẩm'],['wall','Tường']].map(([k,n])=>`<button class="sw" data-shw="${k}" aria-pressed="${m.show[k]}">${m.show[k]?'Hiện':'Ẩn'} · ${n}</button>`).join(''))}
+ <p class="m" style="margin:12px 0 0">Bản thật cho tải ảnh bìa, logo, video giới thiệu và chọn thứ tự các mục.</p></div></div>`}
+function render(){
+ const t=S.tab;
+ const top=scr.querySelector('.body')?.scrollTop||0;
+ scr.innerHTML=`<div class="body">${screens[t]()}</div>${t==='activate'?'':`<nav class="tabs" aria-label="Menu app">${TABS.map(([id,l,i])=>`<button data-tab="${id}" ${t===id?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('')}</nav>`}${S.sheet?sheet():''}${S.cust&&t==='profile'?custSheet():''}`;
+ scr.querySelector('.body').scrollTop=top;
+ const n=NOTES[t];
+ notes.innerHTML=`<div class="small" style="margin-bottom:6px">Màn hình ${ALL.findIndex(x=>x[0]===t)+1}/${ALL.length}</div><h2>${n[0]}</h2><p>${n[1]}</p><ul>${n[2].map(x=>`<li>${x}</li>`).join('')}</ul>
+ <div class="jump">${ALL.map(([id,l])=>`<button data-tab="${id}" aria-pressed="${t===id}">${l}</button>`).join('')}</div>
+ <p class="small">Nền tảng: WordPress quản lý hội viên, chi hội, tin và hội phí; app iOS/Android đọc dữ liệu qua REST API, có thông báo đẩy.</p>`;
+}
+function renderAdm(){
+ const data=BR.map((b,i)=>{const tot=[86,72,64,58,51,47,44,40,38,35,33,30][i],p=[74,68,55,49,61,40,66,52,45,58,39,50][i];return{b,tot,p}});
+ const sum=data.reduce((a,d)=>a+d.tot,0),paid=data.reduce((a,d)=>a+Math.round(d.tot*d.p/100),0);
+ document.getElementById('adm').innerHTML=`<h2 style="font-size:clamp(26px,3vw,36px);line-height:1.1;margin:0 0 6px">${Math.round(paid/sum*100)}% hội viên đã đóng hội phí 2027</h2><p class="small" style="margin:0 0 18px">Ban Thường vụ xem toàn bộ 12 chi hội; chủ tịch và thủ quỹ chi hội chỉ thấy chi hội mình.</p>
+ <div class="stack3"><div class="kpi"><span class="small">Tổng hội viên</span><b>${sum}</b></div><div class="kpi"><span class="small">Đã đóng</span><b class="ok">${paid}</b></div><div class="kpi"><span class="small">Đã thu</span><b>${(paid*2).toLocaleString('vi-VN')} tr ₫</b></div><div class="kpi"><span class="small">Tài khoản chờ kích hoạt</span><b class="warn">${S.accounts.filter(a=>a.st!=='ok').length}</b></div></div>
+ <div class="adm"><div class="panel"><div class="row sb" style="flex-wrap:wrap;margin-bottom:8px"><b>Tiến độ thu phí theo chi hội</b><button class="btn solid" id="remind">Gửi nhắc phí hàng loạt</button></div><p class="small" id="rmsg" style="margin:0 0 8px"></p>
+ <table class="stack"><thead><tr><th>Chi hội</th><th>Hội viên</th><th>Đã đóng</th><th>Còn nợ</th></tr></thead><tbody>${data.map(d=>`<tr><td>${d.b.startsWith('Chi hội')?d.b:'Chi hội '+d.b}</td><td class="n">${d.tot}</td><td><div class="row"><div class="bar" style="flex:1"><i style="width:${d.p}%"></i></div><span class="n" style="width:40px">${d.p}%</span></div></td><td class="n warn">${d.tot-Math.round(d.tot*d.p/100)}</td></tr>`).join('')}</tbody></table></div>
+ <div class="panel"><b>Tạo tài khoản hội viên</b>
+ <form id="acf" class="fld"><label for="an">Họ tên</label><input id="an" placeholder="VD: Trương Hoài Nam"><label for="ap">Số điện thoại (tên đăng nhập)</label><input id="ap" inputmode="tel" placeholder="09xx xxx xxx"><label for="ab">Chi hội</label><select id="ab">${BR.map(b=>`<option value="${b}">${b.startsWith('Chi hội')?b:'Chi hội '+b}</option>`).join('')}</select>
+ <button class="btn solid full" style="margin-top:12px">Tạo tài khoản &amp; gửi link</button></form><p class="small" id="amsg" style="margin:8px 0 0"></p>
+ <div style="margin-top:10px">${S.accounts.map((a,i)=>`<div class="row sb" style="padding:10px 0;border-top:1px solid var(--line)"><div><div class="t">${esc(a.n)}</div><div class="small">${esc(a.b.startsWith('Chi hội')?a.b:'Chi hội '+a.b)} · ${esc(a.p)}</div></div>${a.st==='ok'?'<span class="st ok" style="background:var(--soft)">Đã kích hoạt</span>':a.st==='sent'?'<span class="st warn" style="background:var(--soft)">Chờ kích hoạt</span>':`<button class="btn" data-resend="${i}">Gửi lại link</button>`}</div>`).join('')}</div>
+ <p class="small" style="background:var(--soft);border-radius:10px;padding:10px;margin-top:12px">Admin tạo tài khoản (hoặc nhập hàng loạt từ Excel) → hệ thống gửi link một lần, hết hạn 72 giờ → hội viên tự đặt mật khẩu → hoàn thiện trang cá nhân.</p></div></div>
+ <div class="panel" style="margin-top:16px"><div class="row sb" style="flex-wrap:wrap;margin-bottom:8px"><b>Sự kiện &amp; chương trình sắp tới</b><button class="btn solid">+ Tạo sự kiện / chương trình</button></div>
+ <table class="stack"><thead><tr><th>Ngày</th><th>Tên</th><th>Loại</th><th>Đơn vị</th><th>Đăng ký</th></tr></thead><tbody>${EV.map(e=>{const n=e.regd+(S.reg[e.id]?1:0);return `<tr><td class="n">${e.d}/${e.mo.replace('Th','')}</td><td>${e.t}</td><td><span class="kind">${e.kind}</span></td><td>${e.scope}</td><td><div class="row"><div class="bar" style="flex:1"><i style="width:${Math.round(n/e.seats*100)}%"></i></div><span class="n">${n}/${e.seats}</span></div></td></tr>`}).join('')}</tbody></table>
+ <p class="small" style="margin:10px 0 0">Mỗi sự kiện có danh sách đăng ký, điểm danh bằng QR, thu phí tham dự và xuất báo cáo sau sự kiện.</p></div>`;
+}
+function setView(v){S.view=v;document.getElementById('app-view').hidden=v!=='app';document.getElementById('adm-view').hidden=v!=='adm';document.getElementById('v-app').setAttribute('aria-pressed',v==='app');document.getElementById('v-adm').setAttribute('aria-pressed',v==='adm');if(v==='adm')renderAdm();}
+document.getElementById('v-app').onclick=()=>setView('app');
+document.getElementById('v-adm').onclick=()=>setView('adm');
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab){S.tab=d.tab;S.ev=null;S.story=null;S.cust=false;if(d.tab==='profile')S.mem=1;S.sheet=false;render();scr.querySelector('.body').scrollTop=0;return}
+ if(d.act){S.act=+d.act;render();scr.querySelector('.body').scrollTop=0;return}
+ if(d.design){S.tab='profile';S.mem=1;S.cust=true;render();scr.querySelector('.body').scrollTop=0;return}
+ if(d.cust){S.cust=true;render();return}
+ if(d.sty){MEM[0].style=d.sty;render();return}
+ if(d.cov){MEM[0].cover=d.cov;render();return}
+ if(d.lay){MEM[0].layout=d.lay;render();return}
+ if(d.shw){MEM[0].show[d.shw]=!MEM[0].show[d.shw];render();return}
+ if(d.help){S.helped[d.help]=!S.helped[d.help];render();return}
+ if(d.wpost){const v=document.getElementById('wp').value.trim();if(v){MEM[0].wall.unshift({w:'Vừa xong',x:v});render()}return}
+ if(d.resend){S.accounts[+d.resend].st='sent';renderAdm();return}
+ if(d.story){S.story=d.story;S.tab='stories';render();scr.querySelector('.body').scrollTop=0;return}
+ if(d.storyback){S.story=null;render();return}
+ if(d.em){S.em=d.em;render();return}
+ if(d.hf){S.hf=d.hf;render();return}
+ if(d.sc){S.sc=d.sc;render();return}
+ if(d.fire){S.fire[d.fire]=!S.fire[d.fire];render();return}
+ if(d.thx){S.thx[d.thx]=!S.thx[d.thx];render();return}
+ if(d.coffee){S.coffee[d.coffee]=!S.coffee[d.coffee];render();return}
+ if(d.refer){S.referred[d.refer]=!S.referred[d.refer];render();return}
+ if(d.helpq){S.helped[d.helpq]=!S.helped[d.helpq];S.pts+=S.helped[d.helpq]?20:-20;render();return}
+ if(d.ev){S.ev=d.ev;S.tab='events';render();scr.querySelector('.body').scrollTop=0;return}
+ if(d.ef){S.ef=d.ef;render();return}
+ if(d.evback){S.ev=null;render();return}
+ if(d.mem){S.mem=+d.mem;S.tab='profile';render();return}
+ if(d.br){S.br=d.br;render();return}
+ if(d.tt){S.tt=d.tt;render();return}
+ if(d.like){S.liked[d.like]=!S.liked[d.like];render();return}
+ if(d.reg){S.reg[d.reg]=!S.reg[d.reg];S.pts+=S.reg[d.reg]?10:-10;render();return}
+ if(d.method){S.method=d.method;render();return}
+ if(d.pay){S.paid=true;render();return}
+ if(d.unpay){S.paid=false;render();return}
+ if(d.sheet){S.sheet=d.sheet;render();scr.querySelector('.sheet input:not([type=checkbox])')?.focus();return}
+ if(d.close){S.sheet=false;S.cust=false;render();return}
+ if(d.scroll){const el=document.getElementById(d.scroll);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(b.id==='remind'){document.getElementById('rmsg').textContent='Đã tạo lượt nhắc qua thông báo app và Zalo cho các hội viên còn nợ (mô phỏng).';return}
+});
+document.addEventListener('submit',e=>{
+ if(e.target.id==='pwf'){e.preventDefault();if(!document.getElementById('pwbtn').disabled){S.act=2;MEM[0].active=true;S.accounts[0].st='ok';render()}return}
+ if(e.target.id==='acf'){e.preventDefault();const n=document.getElementById('an').value.trim(),ph=document.getElementById('ap').value.trim();if(!n||!ph)return;S.accounts.unshift({n,b:document.getElementById('ab').value,p:ph,st:'sent'});renderAdm();document.getElementById('amsg').textContent='Đã tạo tài khoản và gửi link kích hoạt cho '+n+' qua Zalo, SMS và email (mô phỏng).';return}
+ if(e.target.id==='hf'){e.preventDefault();const t=document.getElementById('ht').value.trim();if(!t)return;const an=document.getElementById('ha').checked;HELP.unshift({id:'h'+Date.now(),mem:1,anon:an,br:'Thủ Đức',cat:document.getElementById('hc').value,lv:'Mới đăng',when:'Vừa xong',helpers:0,hp:[],t,d:document.getElementById('hd').value.trim()||'Hội viên nào có kinh nghiệm xin nhắn giúp.'});S.sheet=false;S.hf='all';render();return}
+ if(e.target.id==='sf'){e.preventDefault();const t=document.getElementById('st2').value.trim();if(!t)return;const b=document.getElementById('sb2').value.trim()||'Câu chuyện đang chờ Ban Truyền thông duyệt.';ST.splice(1,0,{id:'s'+Date.now(),mem:1,cat:document.getElementById('sc2').value,cover:MEM[0].cover,read:2,fire:0,thx:0,cmt:0,t,ex:b.slice(0,120),body:b.split(/\n+/)});S.pts+=30;S.sheet=false;S.sc='Tất cả';render();return}
+ if(e.target.id!=='pf')return;e.preventDefault();
+ const title=document.getElementById('pt').value.trim();if(!title)return;
+ S.posts.unshift({k:document.getElementById('pk').value,br:'Thủ Đức',when:'Vừa xong',int:0,title,desc:document.getElementById('pd').value.trim()||'Liên hệ để biết thêm chi tiết.',mem:1});
+ S.sheet=false;S.tt='all';render();
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='pw1'||e.target.id==='pw2'){const a=document.getElementById('pw1').value,b=document.getElementById('pw2').value;
+  const r={len:a.length>=8,up:/[A-ZÀ-Ỹ]/.test(a),num:/\d/.test(a),eq:!!a&&a===b};
+  document.querySelectorAll('.rules li').forEach(li=>li.classList.toggle('okr',r[li.dataset.r]));
+  document.getElementById('pwbtn').disabled=!Object.values(r).every(Boolean);return}
+ if(e.target.id!=='q')return;S.q=e.target.value;const pos=e.target.selectionStart;render();const q=document.getElementById('q');q.focus();q.setSelectionRange(pos,pos);
+});
+render();
+}
+</script>
+</body>
+</html>
