@@ -221,10 +221,16 @@ function accountStatus(u) { if (u.activated_at && !u.must_change) return 'active
 /* ---------------- shared builders ---------------- */
 async function branch(c) { const st = await c.settings(); return { id: 1, name: 'Chi hội Thủ Đức', short: 'Thủ Đức', color: st.primary_color || '#253E7F' }; }
 const img = (id) => (id ? '/api/img/' + id : '');
+function cleanFields(f) {
+  const out = [];
+  String(f || '').split(/[;\n]+/).forEach((x) => { x = x.replace(/^\s*(\d+\s*[.,]\s*)+/, '').replace(/\s+/g, ' ').trim(); if (x && !out.some((y) => y.toLowerCase() === x.toLowerCase())) out.push(x.charAt(0).toUpperCase() + x.slice(1)); });
+  return out;
+}
 async function mini(c, u) {
   if (!u) return null;
   const b = await branch(c);
-  return { id: u.id, name: u.name, ini: initials(u.name), company: u.company || '', position: u.position || '', field: u.field || '', branch: b, color: STYLES[u.style] || b.color, avatar: img(u.avatar_id) };
+  const fields = cleanFields(u.field);
+  return { id: u.id, name: u.name, ini: initials(u.name), company: u.company || '', position: u.position || '', field: fields.join(' · '), fields, branch: b, color: STYLES[u.style] || b.color, avatar: img(u.avatar_id) };
 }
 async function miniById(c, id) { return mini(c, await c.one('SELECT * FROM users WHERE id = ?', id)); }
 const memberCode = (u) => 'YBA-TD-' + String(u.id).padStart(4, '0');

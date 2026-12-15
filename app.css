@@ -197,8 +197,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .gi .sz,.cv .sz{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:1px 6px;border-radius:6px}
 .ed{display:grid;gap:0}
 .ed .card{margin-bottom:10px}
-/* ===== Dark mode: chữ đang chọn phải đọc được ===== */
-@media (prefers-color-scheme:dark){nav.tabs a[aria-current=page]{color:#fff}.chip[aria-pressed=true],.seg button[aria-checked=true]{background:#3b5aa6;border-color:#3b5aa6}a{color:#9db4ec}.btn.y,.btn.solid{background:#3b5aa6;border-color:#3b5aa6}}
 /* ===== Điện thoại: gọn chữ, vừa màn hình ===== */
 nav.tabs .dx{display:none}
 nav.tabs a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -239,4 +237,70 @@ nav.tabs a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-wi
   .cover{height:280px;border-radius:0 0 20px 20px}
   .hero{border-radius:0 0 24px 24px}
   #app.nonav{padding-left:28px;max-width:600px}
+}
+
+/* =====================================================================
+   GIAO DIỆN TRẮNG "NGÔI SAO YBA" – 2 nền + 1 nhấn
+   Nền chính trắng #FFFFFF (60%) · Nền phụ xanh YBA #253E7F (30%) · Nhấn đỏ ngôi sao #D7282F (≤10%)
+   ===================================================================== */
+:root{color-scheme:light;--y:#253E7F;--blue:#253E7F;--navy2:#1B2E63;--acc:#D7282F;--acc-h:#C1222A;
+  --bg:#FFFFFF;--page:#F4F6FB;--ink:#1B2B55;--muted:#56627F;--soft:#EEF2FA;--card:#FFFFFF;--line:#E3E8F2;
+  --ok:#1D6B3F;--warn:#8A4B00;--bad:#9B1C1C;--sh:0 1px 2px rgba(20,35,80,.05),0 10px 28px -16px rgba(20,35,80,.22)}
+html,body{background:var(--bg);color:var(--ink)}
+#app{background:var(--bg)}
+.card{border:1px solid var(--line);box-shadow:var(--sh);border-radius:18px}
+.kpis .card b{color:var(--y)}
+/* đầu trang: trắng, chữ xanh, dính khi cuộn */
+.top,.screen>.top{background:rgba(255,255,255,.92);color:var(--ink);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);position:sticky;top:0;z-index:15;border-bottom:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+.top small,.top .sub{color:var(--muted);font-size:13px;font-weight:500}
+.top h1,.top h2{color:var(--y);font-weight:700;letter-spacing:-.01em}
+.top .btn{border:1px solid var(--line);color:var(--ink);background:#fff}
+.top .btn.y{background:var(--y);color:#fff;border-color:var(--y)}
+.backb{border-radius:12px}
+/* thẻ hội viên: mảng xanh YBA + ngôi sao đỏ (chủ thể dùng màu nhấn) */
+.memcard{position:relative;overflow:hidden;background:linear-gradient(135deg,#2B4790 0%,#253E7F 55%,#1B2E63 100%);color:#fff;border:0;text-decoration:none;padding:20px}
+.memcard::before{content:'';position:absolute;right:-26px;top:-30px;width:150px;height:150px;background:#D7282F;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);opacity:.95}
+.memcard::after{content:'';position:absolute;inset:auto -40px -60px auto;width:220px;height:220px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.12),transparent 65%)}
+.memcard>*{position:relative;z-index:1}
+.memcard .m{color:#C9D4EE}
+.memcard .medal{background:rgba(255,255,255,.14);color:#fff}
+.memcard .prog{background:rgba(255,255,255,.2)}.memcard .prog i{background:#fff}
+/* lối tắt, chip, thẻ */
+.qa a{border:1px solid var(--line);box-shadow:var(--sh);border-radius:16px;font-size:13px}
+.qa a .i{color:var(--y)}
+.chip{border-color:var(--line);background:#fff}
+.chip[aria-pressed=true]{background:var(--y);border-color:var(--y);color:#fff}
+.tag,.kind,.badge2,.urg,.st{border-radius:999px;padding:3px 10px}
+.tag.buy,.kind{background:var(--soft);color:var(--y)}
+.ftag{white-space:normal;line-height:1.35;background:var(--soft);color:var(--ink);font-weight:500;text-align:left}
+.search{border:1px solid var(--line);background:#fff}
+.fld input:not([type=checkbox]),.fld select,.fld textarea{background:#fff;border-color:#D5DCEA}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--y);outline:3px solid rgba(37,62,127,.15);outline-offset:0}
+.notice.new .t::before{background:var(--acc)}
+.admin-entry .i{color:var(--y)}
+.install{border-style:dashed;box-shadow:none;background:var(--page)}
+/* menu dưới (điện thoại) */
+nav.tabs{background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--line);box-shadow:0 -6px 20px -14px rgba(20,35,80,.3)}
+nav.tabs a{color:var(--muted)}
+nav.tabs a[aria-current=page]{color:var(--y);font-weight:700}
+nav.tabs a[aria-current=page] .i{background:var(--soft);border-radius:10px;padding:3px;box-sizing:content-box;margin:-3px}
+/* đăng nhập */
+.hero{background:radial-gradient(120% 80% at 100% 0,#EEF2FA 0,#fff 60%);color:var(--ink);position:relative;overflow:hidden}
+.hero::after{content:'';position:absolute;right:-40px;top:20px;width:170px;height:170px;background:#D7282F;opacity:.9;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.hero>*{position:relative;z-index:1}
+.hero h1{color:var(--y)}
+.hero .lg{box-shadow:var(--sh);border:1px solid var(--line)}
+/* trang cá nhân: chữ trên ảnh bìa vẫn trắng */
+.ringb{color:var(--ink)}
+.ring .av{border-color:#fff}
+.sheet>div{border:1px solid var(--line)}
+@media (min-width:960px){
+  body{background:var(--page)}
+  #app{background:transparent}
+  nav.tabs{background:#fff;border-right:1px solid var(--line);box-shadow:none}
+  nav.tabs a{color:var(--ink)}
+  nav.tabs a[aria-current=page]{background:var(--soft);color:var(--y);box-shadow:inset 3px 0 0 var(--y)}
+  nav.tabs a[aria-current=page] .i{background:none;padding:0;margin:0}
+  .screen>.top{border-radius:0 0 18px 18px;border:1px solid var(--line);border-top:0;padding:22px 26px;box-shadow:var(--sh)}
+  .memcard{padding:26px 28px}
 }

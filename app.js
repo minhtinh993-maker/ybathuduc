@@ -73,7 +73,8 @@
   var DX = [['members', 'Danh bạ hội viên', 'users'], ['notices', 'Thông báo', 'bell'], ['dues', 'Hội phí', 'dues'], ['profile', 'Trang của tôi', 'me']];
   function nav(active) {
     var cur = location.hash.replace(/^#/, '').replace(/-\d+$/, '');
-    var link = function (t, extra) { var on = active === t[0] || cur === t[0] || (t[0] === 'admin' && /^adm/.test(cur)); return '<a href="#' + t[0] + '"' + (on ? ' aria-current="page"' : '') + (extra ? ' class="' + extra + '"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; };
+    var known = TABS.concat(DX).some(function (t) { return t[0] === cur; }) || /^adm/.test(cur) || /^(event|story|member)$/.test(cur);
+    var link = function (t, extra) { var on = known ? (cur === t[0] || (t[0] === 'admin' && /^adm/.test(cur)) || (cur === 'event' && t[0] === 'events') || (cur === 'story' && t[0] === 'stories') || (cur === 'member' && t[0] === 'members')) : active === t[0]; return '<a href="#' + t[0] + '"' + (on ? ' aria-current="page"' : '') + (extra ? ' class="' + extra + '"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; };
     return '<nav class="tabs" aria-label="Menu chính"><a class="brand dx" href="/"><img src="/logo.png" alt=""><span>YBA Thủ Đức<small>YBA Connect</small></span></a>' +
       TABS.map(function (t) { return link(t); }).join('') +
       '<span class="dx sep"></span>' + DX.map(function (t) { return link(t, 'dx'); }).join('') +
@@ -134,7 +135,7 @@
     var f = app.querySelector('.sheet input:not([type=checkbox]):not([type=file]), .sheet textarea');
     if (f && S.sheetFocus) { f.focus(); S.sheetFocus = false; }
   }
-  function back(href) { return '<a class="btn icon" href="' + href + '" data-a="back" aria-label="Quay lại" style="border-color:rgba(255,255,255,.6);color:#fff">' + ic('back') + '</a>'; }
+  function back(href) { return '<a class="btn icon backb" href="' + href + '" data-a="back" aria-label="Quay lại">' + ic('back') + '</a>'; }
   function loading(tab) { paint('<div class="top"><h2>&nbsp;</h2></div><div class="empty">Đang tải…</div>', tab); }
 
   /* ---------- auth screens ---------- */
@@ -196,7 +197,7 @@
           var a = s.author || {};
           return '<a class="ringb" href="#story-' + s.id + '"><span class="ring" style="background:conic-gradient(' + esc(a.branch ? a.branch.color : '#fff') + ',#fff,' + esc(a.branch ? a.branch.color : '#fff') + ')">' + av(a) + '</span><span>' + esc(last(a.name)) + '</span></a>';
         }).join('') + '</div>' : '') + '</div><div class="pad">' +
-        '<a class="card" href="#profile" style="text-decoration:none;color:inherit"><div class="row sb"><div><div class="m">Điểm kết nối · ' + esc(h.code) + '</div><div style="font-size:26px;font-weight:700;line-height:1.2">' + h.points + ' <span class="m" style="font-size:14px">điểm · hạng ' + esc(tier.name) + '</span></div></div><span class="medal">' + ic('star') + '</span></div><div class="prog"><i style="width:' + pct + '%"></i></div><div class="m" style="margin-top:6px">' + (tier.next ? 'Còn ' + (tier.next - h.points) + ' điểm lên hạng tiếp theo · ' : '') + 'giúp đỡ +20, dự sự kiện +10, câu chuyện +30</div></a>' +
+        '<a class="card memcard" href="#profile"><div class="row sb"><div><div class="m">Điểm kết nối · ' + esc(h.code) + '</div><div style="font-size:26px;font-weight:700;line-height:1.2">' + h.points + ' <span class="m" style="font-size:14px">điểm · hạng ' + esc(tier.name) + '</span></div></div><span class="medal">' + ic('star') + '</span></div><div class="prog"><i style="width:' + pct + '%"></i></div><div class="m" style="margin-top:6px">' + (tier.next ? 'Còn ' + (tier.next - h.points) + ' điểm lên hạng tiếp theo · ' : '') + 'giúp đỡ +20, dự sự kiện +10, câu chuyện +30</div></a>' +
         (h.dues.status !== 'paid' ? '<div class="card row sb"><div><div style="font-size:14px;font-weight:600;color:var(--warn)">' + (h.dues.status === 'claimed' ? 'Hội phí ' + h.dues.year + ': chờ xác nhận' : 'Hội phí ' + h.dues.year + ' chưa đóng') + '</div><div class="m">Thanh toán nhanh bằng VietQR</div></div><a class="btn y" href="#dues">' + (h.dues.status === 'claimed' ? 'Xem' : 'Đóng ngay') + '</a></div>' : '') +
         (cards.length ? '<div class="h3">Hôm nay dành cho bạn</div><div class="hs">' + cards.join('') + '</div>' : '') +
         '<div class="qa"><a href="#members">' + ic('users') + 'Danh bạ</a><a href="#dues">' + ic('dues') + 'Hội phí</a><a href="#profile">' + ic('me') + 'Trang tôi</a><a href="#notices">' + ic('bell') + 'Thông báo</a></div>' +
@@ -363,11 +364,11 @@
   /* ---------- members ---------- */
   function scrMembers() {
     var draw = function (r) {
-      var html = '<div class="top"><div class="row sb"><div><small>' + C.branches.length + ' chi hội · ' + r.total + ' hội viên</small><h2>Danh bạ hội viên</h2></div>' + back('#home') + '</div></div><div class="pad">' +
+      var html = '<div class="top"><div class="row sb"><div><small>' + r.total + ' hội viên · Chi hội Thủ Đức</small><h2>Danh bạ hội viên</h2></div>' + back('#home') + '</div></div><div class="pad">' +
         '<label class="search">' + ic('search') + '<input id="mq" value="' + esc(S.q) + '" placeholder="Tên, công ty, sản phẩm, ngành…" aria-label="Tìm hội viên" autocomplete="off"></label>' +
         (C.branches.length < 2 ? '' : '<div class="hs" style="margin-bottom:12px"><span style="flex:0 0 auto;display:flex;gap:6px">' + [{ id: 0, short: 'Tất cả', color: '' }].concat(C.branches).map(function (b) { return '<button class="chip" data-a="branch" data-v="' + b.id + '" aria-pressed="' + (S.branch === b.id) + '">' + (b.color ? '<span class="cdot" style="width:12px;height:12px;background:' + esc(b.color) + '"></span>' : '') + esc(b.short) + '</button>'; }).join('') + '</span></div>') +
         (r.items.length ? r.items.map(function (m) {
-          return '<a class="card row" href="#member-' + m.id + '" style="text-decoration:none;color:inherit">' + av(m) + '<span style="flex:1"><span class="t" style="display:block">' + esc(m.name) + '</span><span class="m" style="display:block">' + esc([m.position, m.company].filter(Boolean).join(' · ')) + '</span><span class="row wrap" style="gap:6px;margin-top:4px">' + (m.field ? '<span class="tag">' + esc(m.field) + '</span>' : '') + '<span class="tag" style="background:' + esc(m.branch.color) + ';color:#fff">' + esc(m.branch.name) + '</span></span></span></a>';
+          return '<a class="card row" href="#member-' + m.id + '" style="text-decoration:none;color:inherit">' + av(m) + '<span style="flex:1"><span class="t" style="display:block">' + esc(m.name) + '</span><span class="m" style="display:block">' + esc([m.position, m.company].filter(Boolean).join(' · ')) + '</span><span class="row wrap" style="gap:6px;margin-top:4px">' + (m.fields || []).slice(0, 3).map(function (x) { return '<span class="tag ftag">' + esc(x) + '</span>'; }).join('') + '</span></span></a>';
         }).join('') : '<p class="empty">Không tìm thấy hội viên phù hợp.</p>') + '</div>';
       paint(html, 'home');
       var inp = document.getElementById('mq');
