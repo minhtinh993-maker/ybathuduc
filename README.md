@@ -1,9 +1,8 @@
-# YBA Thủ Đức – Demo app kết nối hội viên
+# YBA Thủ Đức – Chi hội Doanh nhân trẻ Thủ Đức
 
-Bản demo bấm thử được của YBA Connect (dữ liệu mẫu): kích hoạt tài khoản, trang cá nhân theo màu chi hội,
-sự kiện & chương trình, giao thương, tương trợ, câu chuyện, hội phí và web quản trị.
+Trang web công khai (`index.html`) và app hội viên YBA Connect (`/app/`), chạy trên Cloudflare Pages (chế độ `_worker.js`) với cơ sở dữ liệu D1.
 
-- Trang tĩnh, chỉ một file `index.html`, không cần build.
-- Đăng trên Cloudflare Pages: https://ybathuduc.pages.dev
+- Binding D1: `DB`
+- Biến bí mật: `SETUP_KEY` (chỉ dùng một lần để nạp danh sách hội viên ban đầu)
 
-Hệ thống thật (lưu hội viên, đăng nhập, hội phí) là plugin WordPress `yba-connect`, cài trên WordPress.
+Dữ liệu hội viên nằm trong D1, không lưu trong kho mã này.
