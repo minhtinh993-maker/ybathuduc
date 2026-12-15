@@ -33,6 +33,7 @@
     coffee: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3"/>',
     gift: '<rect x="3" y="8" width="18" height="5"/><path d="M5 13v8h14v-8M12 8v13M12 8C10 4 6 4 6 7s6 1 6 1 6 2 6-1-4-3-6 1"/>',
     out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+    web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
   };
   function ic(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (I[n] || '') + '</svg>'; }
@@ -79,6 +80,7 @@
       TABS.map(function (t) { return link(t); }).join('') +
       '<span class="dx sep"></span>' + DX.map(function (t) { return link(t, 'dx'); }).join('') +
       (C.admin ? link(['admin', 'Quản trị', 'gear'], 'dx') : '') +
+      '<a href="/" class="dx">' + ic('web') + '<span>Xem trang web</span></a>' +
       '<a href="#" class="dx out" data-a="logout">' + ic('out') + '<span>Đăng xuất</span></a></nav>';
   }
   /* Ảnh: thu nhỏ & nén trên máy trước khi tải lên (nhẹ, vẫn nét). */
@@ -144,8 +146,13 @@
       (forgot ?
         '<form class="card fld" data-form="forgot"><div class="t">Quên mật khẩu</div><p class="m" style="margin:4px 0 0">Nhập số điện thoại đăng nhập. Ban điều hành sẽ đặt lại mật khẩu tạm và báo cho anh/chị qua Zalo.</p><label for="fl">Số điện thoại</label><input id="fl" name="login" required inputmode="tel" autocomplete="username"><button class="btn y full big acc" style="margin-top:12px">Gửi yêu cầu</button><p class="err" id="ferr"></p></form><p style="text-align:center"><a href="#">Quay lại đăng nhập</a></p>' :
         '<form class="card fld" data-form="login"><div class="t">Đăng nhập</div><label for="ll">Số điện thoại</label><input id="ll" name="login" required autocomplete="username" inputmode="tel" placeholder="VD: 0903 123 456"><label for="lp">Mật khẩu</label><input id="lp" name="password" type="password" required autocomplete="current-password"><label class="check"><input type="checkbox" data-a="showLp"> Hiện mật khẩu</label><button class="btn y full big acc" style="margin-top:12px">Đăng nhập</button><p class="err" id="lerr"></p></form>' +
-        '<p style="text-align:center"><a href="#forgot">Quên mật khẩu?</a></p><p class="m" style="text-align:center;padding:0 10px">Lần đầu đăng nhập, anh/chị dùng mật khẩu tạm do Ban điều hành gửi. Vào xong, app sẽ yêu cầu đặt mật khẩu mới của riêng mình.</p><p class="m" style="text-align:center"><a href="/">← Về trang Chi hội Thủ Đức</a></p>') +
+        '<p style="text-align:center"><a href="#forgot">Quên mật khẩu?</a></p><p class="m" style="text-align:center;padding:0 10px">Lần đầu đăng nhập, anh/chị dùng mật khẩu tạm do Ban điều hành gửi. Vào xong, app sẽ yêu cầu đặt mật khẩu mới của riêng mình.</p><p class="m" style="text-align:center"><a href="' + (nextUrl() || '/') + '">← Về trang Chi hội Thủ Đức</a></p>') +
       '</div>', false);
+  }
+  function nextUrl() {
+    var n = new URLSearchParams(location.search).get('next') || '';
+    try { if (n) sessionStorage.setItem('ybaNext', n); else n = sessionStorage.getItem('ybaNext') || ''; } catch (e) { /* ignore */ }
+    return /^\/(?!\/)\S*$/.test(n) && n.indexOf('/app') !== 0 ? n : '';
   }
   function scrForce() {
     paint('<div class="top"><small>Bước bắt buộc · lần đầu đăng nhập</small><h2>Chào ' + esc(C.name) + ', hãy đặt mật khẩu mới</h2></div><div class="pad">' +
@@ -192,11 +199,13 @@
       var tier = h.tier || {};
       var pct = tier.next ? Math.min(100, Math.round(h.points / tier.next * 100)) : 100;
       var html = '<div class="top"><div class="row sb"><div><small>' + esc(C.short) + '</small><h2>Chào ' + esc(last(h.hello)) + '</h2></div><div class="row" style="gap:8px">' +
+        '<a class="btn icon" href="/" aria-label="Xem trang web Chi hội" title="Xem trang web Chi hội">' + ic('web') + '</a>' +
         (h.manage ? '<a class="btn icon" href="#admin" aria-label="Quản trị">' + ic('gear') + '</a>' : '') + '<a class="btn icon bell" href="#notices" aria-label="Thông báo">' + ic('bell') + (h.unread ? '<em>' + h.unread + '</em>' : '') + '</a><a class="btn icon" href="#profile" aria-label="Trang của tôi" style="padding:0;overflow:hidden">' + av(h.me, 40) + '</a></div></div>' +
         (h.stories.length ? '<div class="rings">' + h.stories.map(function (s) {
           var a = s.author || {};
           return '<a class="ringb" href="#story-' + s.id + '"><span class="ring" style="background:conic-gradient(' + esc(a.branch ? a.branch.color : '#fff') + ',#fff,' + esc(a.branch ? a.branch.color : '#fff') + ')">' + av(a) + '</span><span>' + esc(last(a.name)) + '</span></a>';
         }).join('') + '</div>' : '') + '</div><div class="pad">' +
+        '<a class="card row webcard" href="/">' + ic('web') + '<span style="flex:1"><span class="t" style="display:block">Trang web Chi hội Thủ Đức</span><span class="m">Xem tin tức, sự kiện, album ảnh. Bạn vẫn đang đăng nhập.</span></span><span class="go" aria-hidden="true">›</span></a>' +
         '<a class="card memcard" href="#profile"><div class="row sb"><div><div class="m">Điểm kết nối · ' + esc(h.code) + '</div><div style="font-size:26px;font-weight:700;line-height:1.2">' + h.points + ' <span class="m" style="font-size:14px">điểm · hạng ' + esc(tier.name) + '</span></div></div><span class="medal">' + ic('star') + '</span></div><div class="prog"><i style="width:' + pct + '%"></i></div><div class="m" style="margin-top:6px">' + (tier.next ? 'Còn ' + (tier.next - h.points) + ' điểm lên hạng tiếp theo · ' : '') + 'giúp đỡ +20, dự sự kiện +10, câu chuyện +30</div></a>' +
         (h.dues.status !== 'paid' ? '<div class="card row sb"><div><div style="font-size:14px;font-weight:600;color:var(--warn)">' + (h.dues.status === 'claimed' ? 'Hội phí ' + h.dues.year + ': chờ xác nhận' : 'Hội phí ' + h.dues.year + ' chưa đóng') + '</div><div class="m">Thanh toán nhanh bằng VietQR</div></div><a class="btn y" href="#dues">' + (h.dues.status === 'claimed' ? 'Xem' : 'Đóng ngay') + '</a></div>' : '') +
         (cards.length ? '<div class="h3">Hôm nay dành cho bạn</div><div class="hs">' + cards.join('') + '</div>' : '') +
@@ -563,7 +572,7 @@
     var p;
     switch (k) {
       case 'login':
-        p = api('auth/login', { method: 'POST', body: d }).then(function () { location.href = C.app + '#home'; location.reload(); }).catch(function (e) { document.getElementById('lerr').textContent = e.message; done(); }); break;
+        p = api('auth/login', { method: 'POST', body: d }).then(function (r) { if (!r.mustChange && nextUrl()) { var nx = nextUrl(); try { sessionStorage.removeItem('ybaNext'); } catch (e) { /* ignore */ } location.href = nx; return; } location.href = C.app + '#home'; location.reload(); }).catch(function (e) { document.getElementById('lerr').textContent = e.message; done(); }); break;
       case 'forgot':
         p = api('auth/forgot', { method: 'POST', body: d }).then(function (r) { document.getElementById('ferr').style.color = 'var(--ok)'; document.getElementById('ferr').textContent = r.message; done(); }).catch(function (e) { document.getElementById('ferr').textContent = e.message; done(); }); break;
       case 'activate':
@@ -589,7 +598,7 @@
         var sh = Object.assign({}, (S.profile || {}).show || {}); sh.phone = !!d.showPhone; delete d.showPhone; d.show = sh;
         p = api('me', { method: 'POST', body: d }).then(function (pr) { S.profile = pr; S.sheet = null; paint(wallHtml(pr), 'home'); toast('Đã lưu trang cá nhân.'); }).catch(function (e) { toast(e.message); done(); }); break;
       case 'force':
-        p = api('me/password', { method: 'POST', body: d }).then(function () { C.mustChange = false; toast('Đã lưu mật khẩu mới. Chào mừng anh/chị!'); setTimeout(function () { location.href = C.app + '#home'; location.reload(); }, 700); }).catch(function (e) { document.getElementById('aerr').textContent = e.message; done(); }); break;
+        p = api('me/password', { method: 'POST', body: d }).then(function () { C.mustChange = false; toast('Đã lưu mật khẩu mới. Chào mừng anh/chị!'); setTimeout(function () { if (nextUrl()) { var nx = nextUrl(); try { sessionStorage.removeItem('ybaNext'); } catch (e) { /* ignore */ } location.href = nx; return; } location.href = C.app + '#home'; location.reload(); }, 700); }).catch(function (e) { document.getElementById('aerr').textContent = e.message; done(); }); break;
       case 'password':
         p = api('me/password', { method: 'POST', body: d }).then(function (r) { toast(r.message); setTimeout(function () { location.reload(); }, 900); }).catch(function (e) { toast(e.message); done(); }); break;
       default: if (window.YBAAdmin) window.YBAAdmin.submit(k, f, d, done); else done();

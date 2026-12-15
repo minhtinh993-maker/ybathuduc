@@ -143,6 +143,16 @@ header.top .bar{padding-left:max(16px,calc((100vw - 1240px)/2));padding-right:ma
 nav.menu a{padding:10px 11px}
 @media(max-width:700px){section.band.hero:not(.home)::after{width:64px;top:22px;transform:rotate(-8deg);opacity:.9}section.band.hero:not(.home) .wrap{padding-right:70px}
  header.top .bar{gap:8px;row-gap:6px}.logo small{display:none}.logo img{height:44px!important}.acts{order:2}.acts .btn{min-height:38px;padding:0 12px;font-size:13px}#burger{order:3;min-height:38px;padding:0 12px}nav.menu{order:4}}
+#acct{position:relative;display:inline-flex}
+.me{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 10px 0 4px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-weight:700;cursor:pointer}
+.mav{width:34px;height:34px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center;font-size:13px}
+.mm{position:absolute;right:0;top:calc(100% + 8px);min-width:250px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -18px rgba(20,35,80,.4);padding:6px;z-index:60;display:flex;flex-direction:column}
+.mm[hidden]{display:none}
+.mm a,.mm button{all:unset;box-sizing:border-box;display:block;padding:10px 12px;border-radius:10px;color:var(--ink);font-weight:600;font-size:15px;cursor:pointer}
+.mm a:hover,.mm button:hover,.mm a:focus-visible,.mm button:focus-visible{background:var(--sky)}
+.mm .mh{padding:10px 12px 8px;display:flex;flex-direction:column}.mm .mh span{color:var(--muted);font-size:13px}
+.mm hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+@media(max-width:700px){.mnm{display:none}.me{padding:0 6px 0 4px;min-height:38px}.mav{width:30px;height:30px}}
 </style>
 </head>
 <body>
@@ -150,7 +160,7 @@ nav.menu a{padding:10px 11px}
   <a class="logo" href="#trang-chu"><img src="/logo.png" alt="Logo YBA Chi hội Thủ Đức"><span>Chi hội Thủ Đức<small>Hội Doanh nhân trẻ TP.HCM</small></span></a>
   <button class="btn" id="burger" aria-expanded="false" aria-controls="menu">Menu</button>
   <nav class="menu" id="menu" aria-label="Menu chính"></nav>
-  <div class="acts"><a class="btn cta" href="#lien-he">Gia nhập</a><a class="btn" id="login" href="/app/">Hội viên</a></div>
+  <div class="acts"><a class="btn cta" href="#lien-he">Gia nhập</a><span id="acct"><a class="btn" id="login" href="/app/">Đăng nhập</a></span></div>
 </div></header>
 <main id="main"></main>
 <section class="band cta-band"><div class="wrap">
@@ -246,7 +256,7 @@ return `<section class="band hero"><div class="wrap" style="display:block"><a hr
 <div class="card"><h3>Thông tin</h3><div>Phí tham dự: ${esc(e.fee||'Miễn phí')}</div>${e.seats?`<div class="seat"><i style="width:${Math.min(100,Math.round(e.regd/e.seats*100))}%"></i></div><div class="muted">${e.regd}/${e.seats} đã đăng ký</div>`:''}
 ${past?'':D['r'+id]?`<p style="color:var(--ok);font-weight:700">${esc(D['r'+id])}</p>`:e.publicReg?`<form class="f" id="reg" data-id="${e.id}" style="margin-top:14px"><b>Đăng ký tham gia</b><label>Họ tên *<input id="r1" required></label><label>Số điện thoại *<input id="r2" inputmode="tel" required></label><label>Công ty<input id="r3"></label><button class="btn cta">Đăng ký</button><div class="muted" style="font-size:14px">Hội viên đăng ký trong app để nhận vé QR.</div></form>`:`<p style="margin-top:14px">Sự kiện dành cho hội viên. <a href="/app/#event-${e.id}">Đăng ký trong app</a></p>`}</div></div></section>`}
 function newsDetail(id){const n=D['n'+id];if(!n){api('posts/'+id).then(x=>{D['n'+id]=x;render()}).catch(()=>{location.hash='tin-tuc'});return `<section class="band"><div class="wrap"><p class="muted">Đang tải…</p></div></section>`}
-return `<section class="band"><div class="wrap" style="max-width:760px"><a href="#tin-tuc">← Tin tức</a><h1 style="margin-top:12px">${esc(n.title)}</h1><span class="muted">${fmtD(n.date)}</span>${n.video?vbox(n.video):n.image?`<img src="${esc(n.image)}" alt="" style="width:100%;border-radius:16px;margin:16px 0">`:''}<div class="prose">${n.content||''}</div>${galGrid(n.gallery||[])}</div></section>`}
+return `<section class="band"><div class="wrap" style="max-width:760px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><a href="#tin-tuc">← Tin tức</a>${ME&&ME.admin?`<a class="btn" href="/app/#admpost-${n.id}">Sửa bài này</a>`:''}</div><h1 style="margin-top:12px">${esc(n.title)}</h1><span class="muted">${fmtD(n.date)}</span>${n.video?vbox(n.video):n.image?`<img src="${esc(n.image)}" alt="" style="width:100%;border-radius:16px;margin:16px 0">`:''}<div class="prose">${n.content||''}</div>${galGrid(n.gallery||[])}</div></section>`}
 const MENU=[['trang-chu','Trang chủ'],['gioi-thieu','Giới thiệu'],['hoat-dong','Hoạt động'],['su-kien','Sự kiện'],['tin-tuc','Tin tức'],['clb','Câu lạc bộ'],['lien-he','Liên hệ']];
 const S={tab:'up'};
 function api(path,body){return fetch('/api/'+path,body?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-YBA':'1'},body:JSON.stringify(body)}:{credentials:'same-origin'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.message||'Có lỗi xảy ra.');return j}))}
@@ -264,14 +274,30 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-alb
  if(b.id==='burger'){const m=$('#menu');m.classList.toggle('open');b.setAttribute('aria-expanded',m.classList.contains('open'))}
  else if(b.dataset.zoom!==undefined){const imgs=[...b.closest('.pgal').querySelectorAll('img')].map(i=>i.src);let k=Number(b.dataset.zoom);const show=()=>{const m=$('.lb');m.querySelector('img').src=imgs[k];m.querySelector('.cnt').textContent=(k+1)+' / '+imgs.length};const d=document.createElement('div');d.className='lb';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.innerHTML='<img alt=""><button class="lbx" aria-label="Đóng">✕</button><button class="lbp" aria-label="Ảnh trước">‹</button><button class="lbn" aria-label="Ảnh sau">›</button><span class="cnt"></span>';d.addEventListener('click',e=>{if(e.target.closest('.lbn')){k=(k+1)%imgs.length;show()}else if(e.target.closest('.lbp')){k=(k-1+imgs.length)%imgs.length;show()}else if(e.target.tagName!=='IMG')d.remove()});document.body.appendChild(d);show();d.querySelector('.lbx').focus()}
  else if(b.dataset.tab){S.tab=b.dataset.tab;render.keep=true;render()}
- else if(b.dataset.album!==undefined){const id=b.dataset.album;api('posts/'+id).then(a=>modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">${esc(a.title)}</h2><button class="btn" data-close>Đóng</button></div>${a.video?vbox(a.video):''}<div class="prose">${a.content||''}</div>${galGrid(a.gallery.length?a.gallery:[a.image].filter(Boolean))||'<p class="muted">Album chưa có ảnh.</p>'}`)).catch(x=>toast(x.message))}});
+ else if(b.dataset.album!==undefined){const id=b.dataset.album;api('posts/'+id).then(a=>modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">${esc(a.title)}</h2><span style="display:flex;gap:8px">${ME&&ME.admin?`<a class="btn" href="/app/#admpost-${a.id}">Sửa</a>`:''}<button class="btn" data-close>Đóng</button></span></div>${a.video?vbox(a.video):''}<div class="prose">${a.content||''}</div>${galGrid(a.gallery.length?a.gallery:[a.image].filter(Boolean))||'<p class="muted">Album chưa có ảnh.</p>'}`)).catch(x=>toast(x.message))}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,btn=f.querySelector('button');if(btn)btn.disabled=true;const ok=()=>{if(btn)btn.disabled=false};
  if(f.id==='join'){api('join',{name:$('#j1').value,phone:$('#j2').value,email:$('#j3').value,company:$('#j4').value,position:$('#j5').value,field:$('#j6').value,note:$('#j7').value}).then(r=>{f.reset();toast(r.message)}).catch(x=>toast(x.message)).finally(ok)}
  else if(f.id==='reg'){const id=f.dataset.id;api('public/events/'+id+'/guest',{name:$('#r1').value,phone:$('#r2').value,company:$('#r3').value}).then(r=>{D['r'+id]=r.message;render.keep=true;render();toast(r.message)}).catch(x=>{toast(x.message);ok()})}
  else if(f.id==='sub'){const v=$('#subv').value.trim();api('subscribe',/@/.test(v)?{email:v}:{phone:v}).then(r=>{f.reset();toast(r.message)}).catch(x=>toast(x.message)).finally(ok)}});
 addEventListener('hashchange',render);render();
 Promise.all([api('site'),api('public/events?past=1').catch(()=>[]),api('posts?limit=48').catch(()=>[])]).then(([s,p,all])=>{SITE=s;PAST=p;ACT=all.filter(x=>x.type==='activity');NEWS=all.filter(x=>x.type!=='activity');READY=true;render()}).catch(()=>{main.innerHTML='<section class="band"><div class="wrap"><p>Không tải được dữ liệu. Vui lòng tải lại trang.</p></div></section>'});
-fetch('/api/config',{credentials:'same-origin'}).then(r=>r.json()).then(c=>{if(c.logged)$('#login').textContent='Vào app'}).catch(()=>{});
+var ME=null;
+const loginHref=()=>'/app/?next='+encodeURIComponent('/'+(location.hash||''));
+function acct(){const box=$('#acct');if(!box)return;
+ if(!ME){box.innerHTML=`<a class="btn" id="login" href="${loginHref()}">Đăng nhập</a>`;return}
+ const ini=String(ME.name||'').trim().split(/\s+/).slice(-2).map(w=>w[0]||'').join('').toUpperCase();
+ const first=String(ME.name||'').trim().split(/\s+/).pop();
+ box.innerHTML=`<button class="me" id="mebtn" aria-expanded="false" aria-haspopup="true" aria-controls="memenu"><span class="mav">${esc(ini)}</span><span class="mnm">${esc(first)}</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+ <div class="mm" id="memenu" hidden><div class="mh"><b>${esc(ME.name)}</b><span>${esc({super:'Admin tổng',admin:'Quản trị (BĐH)',board:'Thành viên BĐH'}[ME.role]||'Hội viên')}</span></div>
+ <a href="/app/#home">App hội viên</a><a href="/app/#notices">Thông báo của tôi</a><a href="/app/#profile">Trang của tôi</a>
+ ${ME.admin?`<hr><a href="/app/#admposts">Viết bài, đăng ảnh, video</a><a href="/app/#admann">Gửi thông báo</a><a href="/app/#admin">Quản trị</a>`:''}<hr><button id="logout">Đăng xuất</button></div>`}
+fetch('/api/config',{credentials:'same-origin'}).then(r=>r.json()).then(c=>{if(c.logged&&!c.mustChange){ME=c;acct();render.keep=true;render()}else acct()}).catch(()=>acct());
+addEventListener('hashchange',()=>{const l=$('#login');if(l)l.href=loginHref()});
+document.addEventListener('click',e=>{const mb=e.target.closest('#mebtn'),m=$('#memenu');
+ if(mb){const open=m.hidden;m.hidden=!open;mb.setAttribute('aria-expanded',open);return}
+ if(e.target.closest('#logout')){fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'X-YBA':'1'}}).finally(()=>{ME=null;acct();toast('Đã đăng xuất.')});return}
+ if(m&&!m.hidden&&!e.target.closest('#memenu')){m.hidden=true;$('#mebtn').setAttribute('aria-expanded','false')}});
+addEventListener('keydown',e=>{const m=$('#memenu');if(e.key==='Escape'&&m&&!m.hidden){m.hidden=true;$('#mebtn').focus()}});
 }
 </script>
 </body>

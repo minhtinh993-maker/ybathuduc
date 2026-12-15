@@ -304,3 +304,7 @@ nav.tabs a[aria-current=page] .i{background:var(--soft);border-radius:10px;paddi
   .screen>.top{border-radius:0 0 18px 18px;border:1px solid var(--line);border-top:0;padding:22px 26px;box-shadow:var(--sh)}
   .memcard{padding:26px 28px}
 }
+.webcard{align-items:center;text-decoration:none;color:var(--ink)}
+.webcard>.i{width:40px;height:40px;padding:9px;border-radius:12px;background:var(--soft);color:var(--y);box-sizing:border-box;flex:none}
+.webcard .go{font-size:26px;color:var(--muted);line-height:1}
+@media (min-width:960px){.webcard{display:none}}
