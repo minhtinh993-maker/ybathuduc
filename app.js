@@ -220,13 +220,78 @@
       paint(html, 'home');
     }).catch(fail);
   }
+  /* ---------- cài app & thông báo đẩy ---------- */
+  var UA = navigator.userAgent || '';
+  var DEV = {
+    ios: /iphone|ipad|ipod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    android: /android/i.test(UA),
+    inapp: /zalo|fban|fbav|instagram|line\//i.test(UA),
+    iosOther: /crios|fxios|edgios/i.test(UA),
+    standalone: (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
+  };
+  function bip() { return window.__bip || deferredInstall; }
+  function pushOK() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function installCard() {
-    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return '';
-    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    return '<div class="card install"><div class="t">Cài YBA Connect lên điện thoại</div><div class="m">' +
-      (deferredInstall ? 'Một chạm là có biểu tượng app trên màn hình chính.' : ios ? 'Trên iPhone: bấm nút Chia sẻ của Safari → “Thêm vào MH chính”.' : 'Mở menu trình duyệt (⋮) → “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.') +
-      '</div>' + (deferredInstall ? '<button class="btn y" style="margin-top:10px" data-a="install">Cài app</button>' : '') + '</div>';
+    if (DEV.standalone) return pushCard();
+    if (!DEV.ios && !DEV.android && !bip()) return pushCard();
+    return '<a class="card install row" href="#install">' + ic('phone') + '<span style="flex:1"><span class="t" style="display:block">Cài app YBA Thủ Đức lên điện thoại</span><span class="m">' + (DEV.ios ? 'iPhone: 3 bước, không cần App Store' : 'Android: một chạm là cài xong') + ' · nhận thông báo tin nhắn, cuộc gọi</span></span><span class="go">›</span></a>' + pushCard();
   }
+  function pushCard() {
+    if (!pushOK() || Notification.permission === 'granted' && S.pushOn !== false) return '';
+    if (DEV.ios && !DEV.standalone) return '';
+    if (Notification.permission === 'denied') return '<div class="card pushc off"><div class="t">Thông báo đang bị chặn</div><div class="m">Vào Cài đặt của điện thoại → Thông báo → YBA Thủ Đức (hoặc trình duyệt) để bật lại.</div></div>';
+    return '<div class="card pushc">' + ic('bell') + '<span style="flex:1"><span class="t" style="display:block">Bật thông báo</span><span class="m">Báo ngay khi có tin nhắn, cuộc gọi, thư mời sự kiện, kể cả khi đang đóng app.</span></span><button class="btn y acc" data-a="pushOn">Bật</button></div>';
+  }
+  function enablePush(btn) {
+    if (!pushOK()) { toast('Máy này chưa hỗ trợ thông báo. Trên iPhone, hãy cài app vào màn hình chính trước.'); return; }
+    if (btn) btn.disabled = true;
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Anh/chị đã chặn thông báo. Vào Cài đặt điện thoại để bật lại.' : 'Chưa bật thông báo.');
+      return Promise.all([navigator.serviceWorker.register('/sw.js'), api('push/key')]);
+    }).then(function (r) {
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (old) {
+          return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(r[1].key) });
+        });
+      });
+    }).then(function (sub) {
+      return api('push/sub', { method: 'POST', body: Object.assign(sub.toJSON(), { test: 1 }) });
+    }).then(function () { S.pushOn = true; toast('Đã bật thông báo.'); rerender(); })
+      .catch(function (x) { toast(x.message || 'Không bật được thông báo.'); if (btn) btn.disabled = false; });
+  }
+  function syncPush() {
+    if (!pushOK() || Notification.permission !== 'granted') return;
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (sub) api('push/sub', { method: 'POST', body: sub.toJSON() }).catch(function () {});
+      else enablePush();
+    }).catch(function () {});
+  }
+  function b64key(k) { var s = k.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var raw = atob(s), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+  function scrInstall() {
+    var step = function (n, title, body, art) { return '<div class="istep"><span class="inum">' + n + '</span><div style="flex:1"><div class="t">' + title + '</div><div class="m">' + body + '</div>' + (art || '') + '</div></div>'; };
+    var share = '<svg viewBox="0 0 24 24" class="i ishare"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v9h14v-9h-1"/></svg>';
+    var html = '<div class="top"><div class="row sb"><div><small>Không cần CH Play hay App Store</small><h2>Cài app lên điện thoại</h2></div>' + back('#home') + '</div></div><div class="pad">' +
+      '<div class="card iapp"><img src="/apple-touch-icon.png" alt=""><div><div class="t" style="font-size:17px">YBA Thủ Đức</div><div class="m">App hội viên Chi hội Doanh nhân trẻ Thủ Đức</div></div></div>';
+    if (DEV.standalone) html += '<div class="card ok-c">' + ic('check') + '<span>App đã được cài trên máy này. Anh/chị đang dùng app.</span></div>';
+    else if (DEV.inapp) html += '<div class="card warnc"><div class="t">Đang mở trong Zalo / Facebook</div><div class="m">Trình duyệt bên trong Zalo, Facebook không cài được app. Bấm nút ⋯ ở góc trên → <b>Mở bằng trình duyệt</b> (' + (DEV.ios ? 'Safari' : 'Chrome') + '), rồi làm theo hướng dẫn.</div><button class="btn y full" style="margin-top:10px" data-a="copy" data-v="' + esc(location.origin + '/app/#install') + '">Sao chép đường link</button></div>';
+    else if (DEV.ios && DEV.iosOther) html += '<div class="card warnc"><div class="t">Hãy mở bằng Safari</div><div class="m">Trên iPhone chỉ cài được app từ Safari. Sao chép link rồi dán vào Safari.</div><button class="btn y full" style="margin-top:10px" data-a="copy" data-v="' + esc(location.origin + '/app/#install') + '">Sao chép đường link</button></div>';
+    else if (DEV.ios) html += '<div class="card"><div class="sec">iPhone / iPad (Safari)</div>' +
+      step(1, 'Bấm nút Chia sẻ', 'Nút hình vuông có mũi tên ' + share + ' ở thanh dưới cùng (hoặc trên cùng) của Safari.') +
+      step(2, 'Chọn “Thêm vào MH chính”', 'Kéo danh sách xuống một chút để thấy dòng <b>Thêm vào MH chính</b> (Add to Home Screen).') +
+      step(3, 'Bấm “Thêm”', 'Biểu tượng YBA Thủ Đức xuất hiện trên màn hình chính. Mở app từ biểu tượng đó.') +
+      step(4, 'Bật thông báo', 'Lần đầu mở app, bấm <b>Bật</b> ở thẻ “Bật thông báo” trên trang chủ rồi chọn <b>Cho phép</b>.') +
+      '<p class="m" style="margin:8px 0 0">Cần iOS 16.4 trở lên để nhận thông báo.</p></div>';
+    else if (bip()) html += '<div class="card"><div class="sec">' + (DEV.android ? 'Android' : 'Máy tính') + '</div><p class="m" style="margin:0 0 12px">Bấm nút dưới đây, rồi chọn <b>Cài đặt</b>. App sẽ có biểu tượng riêng như app thường.</p><button class="btn y acc full big" data-a="install">' + ic('phone') + 'Cài app ngay</button></div>';
+    else html += '<div class="card"><div class="sec">' + (DEV.android ? 'Android (Chrome)' : 'Máy tính (Chrome, Edge)') + '</div>' +
+      step(1, 'Mở menu trình duyệt', 'Bấm nút ⋮ ở góc trên bên phải của Chrome.') +
+      step(2, 'Chọn “Cài đặt ứng dụng”', 'Hoặc “Thêm vào màn hình chính”.') +
+      step(3, 'Bấm “Cài đặt”', 'Biểu tượng YBA Thủ Đức xuất hiện trên màn hình chính.') + '</div>';
+    html += '<div class="card"><div class="sec">Sau khi cài</div><ul class="ilist"><li>Mở app bằng biểu tượng YBA Thủ Đức, không cần gõ địa chỉ web.</li><li>Bấm <b>Bật thông báo</b> để nhận báo tin nhắn, cuộc gọi, thông báo và thư mời sự kiện, kể cả khi đang đóng app.</li><li>Đăng nhập một lần, lần sau tự vào.</li></ul>' +
+      (pushOK() && (DEV.standalone || !DEV.ios) && Notification.permission !== 'granted' ? '<button class="btn y acc full" data-a="pushOn" style="margin-top:6px">' + ic('bell') + 'Bật thông báo trên máy này</button>' : '') +
+      (pushOK() && Notification.permission === 'granted' ? '<div class="ok-c" style="margin-top:6px">' + ic('check') + '<span>Thông báo đã bật trên máy này.</span></div>' : '') + '</div></div>';
+    paint(html, 'home');
+  }
+
 
   /* ---------- events ---------- */
   function evRow(e) {
@@ -549,8 +614,9 @@
       case 'annTab': S.annTab = v; S.annOpen = 0; scrNotices(); break;
       case 'annOpen': id = Number(id); S.annOpen = S.annOpen === id ? 0 : id; if (S.anns[id] && !S.anns[id].read) { api('ann/' + id + '/read', { method: 'POST' }).catch(function () {}); } scrNotices(); break;
       case 'back': if (S.navCount > 1) { history.back(); } else { location.hash = el.getAttribute('href'); } break;
-      case 'logout': api('auth/logout', { method: 'POST' }).finally(function () { location.href = C.app; }); break;
-      case 'install': if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; } break;
+      case 'logout': (pushOK() && navigator.serviceWorker.controller ? navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).then(function (sb) { if (sb) return api('push/unsub', { method: 'POST', body: { endpoint: sb.endpoint } }); }).catch(function () {}) : Promise.resolve()).then(function () { return api('auth/logout', { method: 'POST' }); }).finally(function () { location.href = C.app; }); break;
+      case 'install': var p0 = bip(); if (p0) { p0.prompt(); p0.userChoice.then(function (r) { window.__bip = deferredInstall = null; if (r.outcome === 'accepted') toast('Đang cài app. Mở app từ biểu tượng YBA Thủ Đức trên màn hình chính.'); scrInstall(); }); } else scrInstall(); break;
+      case 'pushOn': enablePush(el); break;
       case 'evMonth': S.evMonth = v; scrEvents(); break;
       case 'evKind': S.evKind = v; scrEvents(); break;
       case 'tradeType': S.trade = v; scrTrade(); break;
@@ -681,6 +747,7 @@
       case 'design': return scrProfile(0, 'custom');
       case 'dues': return scrDues();
       case 'notices': return scrNotices();
+      case 'install': return scrInstall();
       case 'chat': if (window.YBAChat) return window.YBAChat.route('chat', m[2]); return scrHome();
       case 'admin': case 'admposts': case 'admpost': case 'admann': case 'admannd': case 'admroles': case 'admmembers': case 'admdues': case 'admevents': case 'admevent': case 'admmod': case 'admsettings':
         if (window.YBAAdmin && C.admin) return window.YBAAdmin.route(m[1], m[2]);
@@ -691,7 +758,8 @@
   window.YBAApp = { compress: compress, kb: kb, embed: embed, videoBox: videoBox, C: C, S: S, esc: esc, url: url, api: api, q: q, paint: paint, toast: toast, ic: ic, av: av, avs: avs, back: back, money: money, loading: loading, fail: fail, last: last, afterPaint: afterPaint, route: route };
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
-  if ('serviceWorker' in navigator && C.sw) { navigator.serviceWorker.register(C.sw).catch(function () {}); }
+  if ('serviceWorker' in navigator && C.sw) { navigator.serviceWorker.register(C.sw).then(function () { if (C.logged && !C.mustChange) syncPush(); }).catch(function () {}); }
+  window.addEventListener('appinstalled', function () { window.__bip = deferredInstall = null; toast('Đã cài app YBA Thủ Đức.'); });
   if (C.act && C.logged) { history.replaceState(null, '', C.app + '#home'); C.act = null; }
   if (C.admin && !window.YBAAdmin) { window.addEventListener('yba-admin-ready', route, { once: true }); }
   route();

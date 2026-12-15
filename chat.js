@@ -64,10 +64,40 @@
         '<form class="composer" data-form="chatSend"><textarea id="ctext" name="text" rows="1" maxlength="2000" placeholder="Nhập tin nhắn…" aria-label="Tin nhắn" enterkeyhint="send"></textarea><button class="btn y acc sendb" aria-label="Gửi">' + ico('send') + '</button></form>';
       A().paint(html, 'chat');
       document.getElementById('app').classList.add('in-chat');
+      T.first = r.items.length ? r.items[0].id : 0; T.more = r.more;
       add(r.items, r.seenUpTo, true);
+      moreBtn();
+      document.getElementById('msgs').addEventListener('scroll', function () { if (this.scrollTop < 60) older(); }, { passive: true });
       var t = document.getElementById('ctext'); if (t && window.matchMedia('(min-width: 960px)').matches) t.focus();
       T.poll = setInterval(pull, 2500);
     }).catch(A().fail);
+  }
+  function moreBtn() {
+    var box = document.getElementById('msgs'); if (!box) return;
+    var b = document.getElementById('morebtn'); if (b) b.remove();
+    if (T.more) box.insertAdjacentHTML('afterbegin', '<button class="btn ghost mmore" id="morebtn" data-a="chatOlder">Xem tin nhắn cũ hơn</button>');
+  }
+  function older() {
+    if (!T.more || T.loadingOld || !T.peer) return;
+    T.loadingOld = true;
+    var box = document.getElementById('msgs'), h0 = box.scrollHeight;
+    A().api('chat/' + T.peer + '?before=' + T.first).then(function (r) {
+      T.more = r.more; T.loadingOld = false;
+      if (!r.items.length) { moreBtn(); return; }
+      T.first = r.items[0].id;
+      var html = '', day = '';
+      r.items.forEach(function (m) {
+        var d = m.time.slice(0, 10); if (d !== day) { html += '<div class="mday">' + e(d) + '</div>'; day = d; }
+        html += m.kind === 'call' ? '<div class="msys" id="m' + m.id + '">' + ico('phone') + e(m.text) + ' · ' + e(m.time.slice(11)) + '</div>'
+          : '<div class="mb ' + (m.mine ? 'me' : 'them') + '" id="m' + m.id + '" data-id="' + m.id + '"><div class="bub">' + linkify(m.text) + '</div><span class="mt">' + e(m.time.slice(11)) + '</span></div>';
+      });
+      var b = document.getElementById('morebtn'); if (b) b.remove();
+      var firstDay = box.querySelector('.mday');
+      if (firstDay && firstDay.textContent === day) firstDay.remove();
+      box.insertAdjacentHTML('afterbegin', html);
+      moreBtn();
+      box.scrollTop = box.scrollHeight - h0 + box.scrollTop;
+    }).catch(function () { T.loadingOld = false; });
   }
   function pull() {
     if (!T.peer || document.hidden) return;
@@ -276,6 +306,7 @@
       el.setAttribute('aria-pressed', off); el.innerHTML = ico(a === 'callMute' ? (off ? 'micoff' : 'mic') : (off ? 'camoff' : 'cam')) + '<span>' + (a === 'callMute' ? 'Micro' : 'Camera') + '</span>';
     }
     else if (a === 'callFlip') { ev.stopImmediatePropagation(); flip(); }
+    else if (a === 'chatOlder') { ev.preventDefault(); ev.stopImmediatePropagation(); older(); }
   }, true);
   document.addEventListener('input', function (ev) {
     var t = ev.target;

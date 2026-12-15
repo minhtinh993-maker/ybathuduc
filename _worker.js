@@ -50,7 +50,9 @@ const MIGRATIONS = ["ALTER TABLE posts ADD COLUMN video TEXT DEFAULT ''", "ALTER
   "CREATE INDEX IF NOT EXISTS idx_msg_b ON messages(b, read_at)",
   "CREATE INDEX IF NOT EXISTS idx_msg_a ON messages(a, read_at)",
   "CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY AUTOINCREMENT, caller INTEGER, callee INTEGER, kind TEXT, status TEXT DEFAULT 'ringing', offer TEXT, answer TEXT, created_at INTEGER, updated_at INTEGER, ended_by INTEGER)",
-  "CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee, status)"];
+  "CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee, status)",
+  "CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, p256dh TEXT, auth TEXT, ua TEXT DEFAULT '', at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs(user_id)"];
 
 const DEFAULTS = {
   org_name: 'Chi hội Doanh nhân trẻ Thủ Đức',
@@ -713,6 +715,7 @@ R('POST', '/api/admin/ann', async (c, p, b) => {
   const r = await c.run('INSERT INTO announcements (aud, title, body, pin, by_user, at) VALUES (?,?,?,?,?,?)', aud, title, body, b.pin ? 1 : 0, c.user.id, now());
   const id = r.meta.last_row_id;
   await c.run(`INSERT INTO ann_receipts (ann_id, user_id) SELECT ?, id FROM users ${aud === 'board' ? "WHERE role != 'member'" : ''}`, id);
+  pushTo(c, (await c.all(`SELECT id FROM users ${aud === 'board' ? "WHERE role != 'member'" : ''}`)).map((x) => x.id), { title: (aud === 'board' ? 'Nội bộ BĐH: ' : 'Chi hội Thủ Đức: ') + title, body: body.replace(/\*\*/g, '').slice(0, 160), url: '/app/#notices', tag: 'ann-' + id, kind: 'ann' });
   await c.run('UPDATE ann_receipts SET delivered_at = ?, read_at = ? WHERE ann_id = ? AND user_id = ?', now(), now(), id, c.user.id);
   return annSummary(c, await c.one('SELECT * FROM announcements WHERE id = ?', id));
 }, 'admin');
@@ -724,6 +727,75 @@ R('GET', '/api/admin/ann/:id', async (c, p) => {
 R('DELETE', '/api/admin/ann/:id', async (c, p) => {
   await c.run('DELETE FROM ann_receipts WHERE ann_id = ?', Number(p.id)); await c.run('DELETE FROM announcements WHERE id = ?', Number(p.id)); return { ok: true };
 }, 'admin');
+
+/* ---- Web Push (VAPID + aes128gcm, RFC 8291/8292) ---- */
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (str) => { str = String(str).replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return Uint8Array.from(atob(str), (ch) => ch.charCodeAt(0)); };
+const cat = (...arrs) => { const n = arrs.reduce((a, x) => a + x.length, 0), out = new Uint8Array(n); let o = 0; for (const x of arrs) { out.set(x, o); o += x.length; } return out; };
+const enc = (t) => new TextEncoder().encode(t);
+async function vapidKeys(c) {
+  let pub = await c.opt('vapid_public'), priv = await c.opt('vapid_private');
+  if (!pub || !priv) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+    priv = JSON.stringify(await crypto.subtle.exportKey('jwk', kp.privateKey));
+    await c.run("INSERT OR IGNORE INTO settings (k, v) VALUES ('vapid_public', ?)", pub);
+    await c.run("INSERT OR IGNORE INTO settings (k, v) VALUES ('vapid_private', ?)", priv);
+    c._settings = null; pub = await c.opt('vapid_public'); priv = await c.opt('vapid_private');
+  }
+  return { pub, priv };
+}
+async function hkdf(salt, ikm, info, len) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, len * 8));
+}
+async function pushOne(c, sub, payload, opts = {}) {
+  const v = await vapidKeys(c);
+  const ua = unb64u(sub.p256dh), auth = unb64u(sub.auth);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const ikm = await hkdf(auth, shared, cat(enc('WebPush: info\0'), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, enc('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, enc('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, cat(enc(JSON.stringify(payload)), new Uint8Array([2]))));
+  const body = cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([65]), asPub, ct);
+  const aud = new URL(sub.endpoint).origin;
+  const head = b64u(enc(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const claims = b64u(enc(JSON.stringify({ aud, exp: now() + 12 * 3600, sub: 'mailto:thuduc@ybahcm.vn' })));
+  const sk = await crypto.subtle.importKey('jwk', JSON.parse(v.priv), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, sk, enc(head + '.' + claims)));
+  const res = await fetch(sub.endpoint, { method: 'POST', body, headers: {
+    'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(opts.ttl || 86400), Urgency: opts.urgent ? 'high' : 'normal',
+    Authorization: 'vapid t=' + head + '.' + claims + '.' + sig + ', k=' + v.pub,
+    ...(opts.topic ? { Topic: opts.topic } : {}),
+  } });
+  if (res.status === 404 || res.status === 410) await c.run('DELETE FROM push_subs WHERE endpoint = ?', sub.endpoint);
+  return res.status;
+}
+/** Send a notification to users (ids or SQL filter). Runs after the response (waitUntil). */
+function pushTo(c, userIds, payload, opts = {}) {
+  const job = (async () => {
+    const ids = [...new Set(userIds)].filter((x) => x && (!c.user || x !== c.user.id || opts.self));
+    if (!ids.length) return;
+    const subs = [];
+    for (let i = 0; i < ids.length; i += 80) subs.push(...(await c.all(`SELECT * FROM push_subs WHERE user_id IN (${ids.slice(i, i + 80).map(() => '?').join(',')})`, ...ids.slice(i, i + 80))));
+    await Promise.all(subs.map((sb) => pushOne(c, sb, payload, opts).catch((e) => console.error('push', e && e.message))));
+  })();
+  if (c.ctx && c.ctx.waitUntil) c.ctx.waitUntil(job); else return job;
+}
+R('GET', '/api/push/key', async (c) => ({ key: (await vapidKeys(c)).pub }));
+R('POST', '/api/push/sub', async (c, p, b) => {
+  const ep = s(b.endpoint, 1000), k = b.keys || {};
+  if (!/^https:\/\//.test(ep) || !k.p256dh || !k.auth) fail('Đăng ký nhận thông báo không hợp lệ.');
+  await c.run('INSERT OR REPLACE INTO push_subs (endpoint, user_id, p256dh, auth, ua, at) VALUES (?,?,?,?,?,?)', ep, c.user.id, s(k.p256dh, 200), s(k.auth, 100), s(c.req.headers.get('user-agent'), 200), now());
+  if (b.test) pushTo(c, [c.user.id], { title: 'YBA Thủ Đức', body: 'Đã bật thông báo. Anh/chị sẽ nhận tin nhắn, cuộc gọi và thông báo của Chi hội tại đây.', url: '/app/#home', tag: 'welcome' }, { self: true });
+  return { ok: true };
+});
+R('POST', '/api/push/unsub', async (c, p, b) => { await c.run('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?', s(b.endpoint, 1000), c.user.id); return { ok: true }; });
 
 /* ---- chat 1-1 (chỉ chữ) + gọi thoại / video (WebRTC, báo hiệu qua API) ---- */
 const pair = (x, y) => (x < y ? [x, y] : [y, x]);
@@ -768,12 +840,14 @@ R('GET', '/api/chat', async (c) => {
 });
 R('GET', '/api/chat/:uid', async (c, p) => {
   const u = await chatPeer(c, p.uid); const [a, b] = pair(c.user.id, u.id);
-  const after = Number(c.url.searchParams.get('after')) || 0;
+  const after = Number(c.url.searchParams.get('after')) || 0, before = Number(c.url.searchParams.get('before')) || 0;
   const rows = after ? await c.all('SELECT * FROM messages WHERE a = ? AND b = ? AND id > ? ORDER BY id LIMIT 200', a, b, after)
-    : (await c.all('SELECT * FROM messages WHERE a = ? AND b = ? ORDER BY id DESC LIMIT 80', a, b)).reverse();
+    : before ? (await c.all('SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? ORDER BY id DESC LIMIT 50', a, b, before)).reverse()
+    : (await c.all('SELECT * FROM messages WHERE a = ? AND b = ? ORDER BY id DESC LIMIT 50', a, b)).reverse();
+  const older = rows.length ? await c.one('SELECT 1 x FROM messages WHERE a = ? AND b = ? AND id < ?', a, b, rows[0].id) : null;
   await c.run('UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NULL', now(), a, b, u.id);
   const seen = await c.one('SELECT MAX(id) x FROM messages WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NOT NULL', a, b, c.user.id);
-  return { user: { ...(await mini(c, u)), online: online(u), phone: u.phone || '' }, seenUpTo: seen ? seen.x || 0 : 0,
+  return { more: !!older, user: { ...(await mini(c, u)), online: online(u), phone: u.phone || '' }, seenUpTo: seen ? seen.x || 0 : 0,
     items: rows.map((m) => ({ id: m.id, mine: m.from_id === c.user.id, text: m.text, kind: m.kind, at: m.at, time: fmtDateTime(m.at) })) };
 });
 R('POST', '/api/chat/:uid', async (c, p, b) => {
@@ -782,6 +856,7 @@ R('POST', '/api/chat/:uid', async (c, p, b) => {
   const recent = await c.one('SELECT COUNT(*) n FROM messages WHERE from_id = ? AND at > ?', c.user.id, now() - 60);
   if (recent && recent.n >= 40) fail('Bạn gửi quá nhanh, vui lòng đợi một chút.', 429);
   const r = await c.run("INSERT INTO messages (a, b, from_id, text, kind, at) VALUES (?, ?, ?, ?, 'text', ?)", a, bb, c.user.id, text, now());
+  pushTo(c, [u.id], { title: c.user.name, body: text.length > 140 ? text.slice(0, 137) + '…' : text, url: '/app/#chat-' + c.user.id, tag: 'chat-' + c.user.id, kind: 'chat' });
   return { id: r.meta.last_row_id, mine: true, text, kind: 'text', at: now(), time: fmtDateTime(now()) };
 });
 R('POST', '/api/calls', async (c, p, b) => {
@@ -791,6 +866,7 @@ R('POST', '/api/calls', async (c, p, b) => {
   if (await c.one("SELECT id FROM calls WHERE ((caller = ? OR callee = ?) AND status IN ('ringing','accepted'))", u.id, u.id)) fail(u.name + ' đang có cuộc gọi khác. Vui lòng thử lại sau.');
   await c.run("UPDATE calls SET status = 'ended', updated_at = ? WHERE (caller = ? OR callee = ?) AND status IN ('ringing','accepted')", now(), c.user.id, c.user.id);
   const r = await c.run('INSERT INTO calls (caller, callee, kind, offer, created_at, updated_at) VALUES (?,?,?,?,?,?)', c.user.id, u.id, b.kind === 'video' ? 'video' : 'audio', offer, now(), now());
+  pushTo(c, [u.id], { title: (b.kind === 'video' ? 'Cuộc gọi video từ ' : 'Cuộc gọi từ ') + c.user.name, body: 'Bấm để mở app và nghe máy', url: '/app/#chat-' + c.user.id, tag: 'call', kind: 'call' }, { urgent: true, ttl: 45 });
   return { id: r.meta.last_row_id, online: online(u) };
 });
 async function myCall(c, id) {
@@ -1253,6 +1329,7 @@ async function saveEvent(c, p, b) {
     const aud = b.announce === 'board' ? 'board' : 'all';
     const r = await c.run('INSERT INTO announcements (aud, title, body, pin, by_user, at) VALUES (?,?,?,?,?,?)', aud, s('Mời tham gia: ' + ev.title, 160), body, 0, c.user.id, now());
     await c.run(`INSERT INTO ann_receipts (ann_id, user_id) SELECT ?, id FROM users ${aud === 'board' ? "WHERE role != 'member'" : ''}`, r.meta.last_row_id);
+    pushTo(c, (await c.all(`SELECT id FROM users ${aud === 'board' ? "WHERE role != 'member'" : ''}`)).map((x) => x.id), { title: 'Mời tham gia: ' + ev.title, body: when + (ev.place ? ' · ' + ev.place : '') + '. Bấm để trả lời Tham gia / Không tham gia.', url: '/app/#event-' + eid, tag: 'event-' + eid, kind: 'event' });
   }
   return eventRow(c, await c.one('SELECT * FROM events WHERE id = ?', eid));
 }
@@ -1306,7 +1383,7 @@ R('POST', '/api/admin/moderation/:id', async (c, p, b) => {
 }, 'admin');
 
 const SETTING_KEYS = Object.keys(DEFAULTS);
-R('GET', '/api/admin/settings', async (c) => ({ settings: await c.settings(), branches: [await branch(c)], appUrl: c.appUrl() }), 'admin');
+R('GET', '/api/admin/settings', async (c) => ({ settings: { ...(await c.settings()), vapid_private: undefined }, branches: [await branch(c)], appUrl: c.appUrl() }), 'admin');
 R('POST', '/api/admin/settings', async (c, p, b) => {
   const stmts = [];
   for (const k of SETTING_KEYS) {
@@ -1426,8 +1503,9 @@ async function readBody(req) {
   return {};
 }
 
-async function handleApi(req, env, url) {
+async function handleApi(req, env, url, ctx) {
   const c = new Ctx(req, env, url);
+  c.ctx = ctx;
   try {
     if (!env.DB) fail('Chưa gắn cơ sở dữ liệu D1 (binding tên DB) cho dự án.', 500);
     await ensureSchema(env);
@@ -1465,9 +1543,9 @@ async function handleApi(req, env, url) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.pathname.startsWith('/api/')) return handleApi(req, env, url);
+    if (url.pathname.startsWith('/api/')) return handleApi(req, env, url, ctx);
     if (url.pathname === '/app' || url.pathname === '/app/') { const u = new URL(req.url); u.pathname = '/app'; const r = await env.ASSETS.fetch(new Request(u, req)); return new Response(r.body, { status: r.status, headers: r.headers }); }
     return env.ASSETS.fetch(req);
   },

@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/logo.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
 <title>Chi hội Doanh nhân trẻ Thủ Đức – YBA HCM</title>
 <meta name="description" content="Chi hội Doanh nhân trẻ Thủ Đức thuộc Hội Doanh nhân trẻ TP.HCM: kết nối, sẻ chia, cùng phát triển.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -183,7 +186,7 @@ nav.menu a{padding:10px 11px}
 <footer class="band"><div class="wrap">
   <div><div class="logo" style="color:#fff"><img src="/logo.png" alt="Logo YBA Chi hội Thủ Đức"><span>Chi hội Doanh nhân trẻ Thủ Đức<small style="color:#cfe0ff">Thuộc Hội Doanh nhân trẻ TP.HCM</small></span></div><p style="margin-top:14px" id="fcontact"></p></div>
   <div><b style="color:#fff">Chi hội</b><br><a href="#gioi-thieu">Giới thiệu</a><br><a href="#hoat-dong">Hoạt động</a><br><a href="#su-kien">Sự kiện</a><br><a href="#tin-tuc">Tin tức</a></div>
-  <div><b style="color:#fff">Kết nối</b><br><a href="#clb">Câu lạc bộ</a><br><a href="#lien-he">Gia nhập</a><br><a href="/app/">App hội viên YBA Connect</a></div>
+  <div><b style="color:#fff">Kết nối</b><br><a href="#clb">Câu lạc bộ</a><br><a href="#lien-he">Gia nhập</a><br><a href="/app/">App hội viên YBA Connect</a><br><a href="/app/#install">Cài app lên điện thoại</a></div>
 </div></footer>
 <script>
 {
@@ -305,7 +308,7 @@ function acct(){const box=$('#acct');if(!box)return;
  const first=String(ME.name||'').trim().split(/\s+/).pop();
  box.innerHTML=`<button class="me" id="mebtn" aria-expanded="false" aria-haspopup="true" aria-controls="memenu"><span class="mav">${esc(ini)}</span><span class="mnm">${esc(first)}</span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
  <div class="mm" id="memenu" hidden><div class="mh"><b>${esc(ME.name)}</b><span>${esc({super:'Admin tổng',admin:'Quản trị (BĐH)',board:'Thành viên BĐH'}[ME.role]||'Hội viên')}</span></div>
- <a href="/app/#home">App hội viên</a><a href="/app/#notices">Thông báo của tôi</a><a href="/app/#profile">Trang của tôi</a>
+ <a href="/app/#home">App hội viên</a><a href="/app/#install">Cài app lên điện thoại</a><a href="/app/#notices">Thông báo của tôi</a><a href="/app/#profile">Trang của tôi</a>
  ${ME.admin?`<hr><a href="/app/#admposts">Viết bài, đăng ảnh, video</a><a href="/app/#admann">Gửi thông báo</a><a href="/app/#admin">Quản trị</a>`:''}<hr><button id="logout">Đăng xuất</button></div>`}
 fetch('/api/config',{credentials:'same-origin'}).then(r=>r.json()).then(c=>{if(c.logged&&!c.mustChange){ME=c;acct();render.keep=true;render()}else acct()}).catch(()=>acct());
 addEventListener('hashchange',()=>{const l=$('#login');if(l)l.href=loginHref()});
