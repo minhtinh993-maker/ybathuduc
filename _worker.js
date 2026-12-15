@@ -52,7 +52,11 @@ const MIGRATIONS = ["ALTER TABLE posts ADD COLUMN video TEXT DEFAULT ''", "ALTER
   "CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY AUTOINCREMENT, caller INTEGER, callee INTEGER, kind TEXT, status TEXT DEFAULT 'ringing', offer TEXT, answer TEXT, created_at INTEGER, updated_at INTEGER, ended_by INTEGER)",
   "CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee, status)",
   "CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, p256dh TEXT, auth TEXT, ua TEXT DEFAULT '', at INTEGER)",
-  "CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs(user_id)"];
+  "CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs(user_id)",
+  "ALTER TABLE messages ADD COLUMN recalled INTEGER DEFAULT 0",
+  "ALTER TABLE messages ADD COLUMN del_a INTEGER DEFAULT 0",
+  "ALTER TABLE messages ADD COLUMN del_b INTEGER DEFAULT 0",
+  "ALTER TABLE messages ADD COLUMN upd INTEGER DEFAULT 0"];
 
 const DEFAULTS = {
   org_name: 'Chi hội Doanh nhân trẻ Thủ Đức',
@@ -822,42 +826,95 @@ R('GET', '/api/ping', async (c) => {
   const uid = c.user.id;
   await c.run('UPDATE users SET last_seen = ? WHERE id = ?', now(), uid);
   await expireCalls(c);
-  const un = await c.one('SELECT COUNT(*) n FROM messages WHERE (a = ? OR b = ?) AND from_id != ? AND read_at IS NULL', uid, uid, uid);
+  const un = await c.one(`SELECT COUNT(*) n FROM messages WHERE from_id != ? AND read_at IS NULL AND recalled = 0 AND ${visible(uid)}`, uid);
   const inc = await c.one("SELECT * FROM calls WHERE callee = ? AND status = 'ringing' ORDER BY id DESC LIMIT 1", uid);
   return { chat: un ? un.n : 0, call: inc ? { id: inc.id, kind: inc.kind, from: await mini(c, await c.one('SELECT * FROM users WHERE id = ?', inc.caller)) } : null };
 });
+/* Tin nhắn chỉ người gửi và người nhận đọc được: mọi API đều lọc theo người đang đăng nhập,
+   không có API quản trị nào đọc tin nhắn. Nội dung được mã hoá AES-GCM khi lưu nếu có biến bí mật MSG_KEY. */
+const RECALL_SECS = 24 * 3600;
+let msgKeyP = null;
+function msgKey(c) {
+  if (!c.env.MSG_KEY) return null;
+  if (!msgKeyP) msgKeyP = crypto.subtle.digest('SHA-256', enc(String(c.env.MSG_KEY))).then((h) => crypto.subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt']));
+  return msgKeyP;
+}
+async function sealMsg(c, text) {
+  const k = await msgKey(c); if (!k) return text;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return 'enc1:' + b64u(cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, enc(text)))));
+}
+async function openMsg(c, t) {
+  t = String(t || ''); if (!t.startsWith('enc1:')) return t;
+  const k = await msgKey(c); if (!k) return '(không giải mã được)';
+  try { const raw = unb64u(t.slice(5)); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, k, raw.slice(12))); } catch (e) { return '(không giải mã được)'; }
+}
+const mySide = (m, uid) => (m.a === uid ? 'del_a' : 'del_b');
+const visible = (uid) => `((a = ${Number(uid)} AND del_a = 0) OR (b = ${Number(uid)} AND del_b = 0))`;
+async function msgOut(c, m) {
+  const mine = m.from_id === c.user.id;
+  return { id: m.id, mine, kind: m.kind, recalled: !!m.recalled, text: m.recalled ? '' : await openMsg(c, m.text), at: m.at, time: fmtDateTime(m.at),
+    canRecall: mine && m.kind === 'text' && !m.recalled && now() - m.at < RECALL_SECS };
+}
 R('GET', '/api/chat', async (c) => {
   const uid = c.user.id;
-  const rows = await c.all(`SELECT m.* FROM messages m JOIN (SELECT a, b, MAX(id) mid FROM messages WHERE a = ? OR b = ? GROUP BY a, b) t ON m.id = t.mid ORDER BY m.id DESC LIMIT 200`, uid, uid);
+  const rows = await c.all(`SELECT m.* FROM messages m JOIN (SELECT a, b, MAX(id) mid FROM messages WHERE ${visible(uid)} GROUP BY a, b) t ON m.id = t.mid ORDER BY m.id DESC LIMIT 200`);
   const out = [];
   for (const m of rows) {
     const other = m.a === uid ? m.b : m.a;
     const u = await c.one('SELECT * FROM users WHERE id = ?', other); if (!u) continue;
-    const un = await c.one('SELECT COUNT(*) n FROM messages WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NULL', m.a, m.b, other);
-    out.push({ user: { ...(await mini(c, u)), online: online(u) }, last: { text: m.text, kind: m.kind, mine: m.from_id === uid, ago: ago(m.at) }, unread: un ? un.n : 0 });
+    const un = await c.one(`SELECT COUNT(*) n FROM messages WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NULL AND recalled = 0 AND ${visible(uid)}`, m.a, m.b, other);
+    out.push({ user: { ...(await mini(c, u)), online: online(u) }, last: { text: m.recalled ? 'Tin nhắn đã được thu hồi' : await openMsg(c, m.text), kind: m.kind, mine: m.from_id === uid, ago: ago(m.at) }, unread: un ? un.n : 0 });
   }
   return out;
 });
 R('GET', '/api/chat/:uid', async (c, p) => {
-  const u = await chatPeer(c, p.uid); const [a, b] = pair(c.user.id, u.id);
-  const after = Number(c.url.searchParams.get('after')) || 0, before = Number(c.url.searchParams.get('before')) || 0;
-  const rows = after ? await c.all('SELECT * FROM messages WHERE a = ? AND b = ? AND id > ? ORDER BY id LIMIT 200', a, b, after)
-    : before ? (await c.all('SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? ORDER BY id DESC LIMIT 50', a, b, before)).reverse()
-    : (await c.all('SELECT * FROM messages WHERE a = ? AND b = ? ORDER BY id DESC LIMIT 50', a, b)).reverse();
-  const older = rows.length ? await c.one('SELECT 1 x FROM messages WHERE a = ? AND b = ? AND id < ?', a, b, rows[0].id) : null;
+  const u = await chatPeer(c, p.uid); const [a, b] = pair(c.user.id, u.id); const vis = visible(c.user.id);
+  const after = Number(c.url.searchParams.get('after')) || 0, before = Number(c.url.searchParams.get('before')) || 0, since = Number(c.url.searchParams.get('since')) || 0;
+  const rows = after ? await c.all(`SELECT * FROM messages WHERE a = ? AND b = ? AND id > ? AND ${vis} ORDER BY id LIMIT 200`, a, b, after)
+    : before ? (await c.all(`SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? AND ${vis} ORDER BY id DESC LIMIT 50`, a, b, before)).reverse()
+    : (await c.all(`SELECT * FROM messages WHERE a = ? AND b = ? AND ${vis} ORDER BY id DESC LIMIT 50`, a, b)).reverse();
+  const older = rows.length ? await c.one(`SELECT 1 x FROM messages WHERE a = ? AND b = ? AND id < ? AND ${vis}`, a, b, rows[0].id) : null;
   await c.run('UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NULL', now(), a, b, u.id);
   const seen = await c.one('SELECT MAX(id) x FROM messages WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NOT NULL', a, b, c.user.id);
-  return { more: !!older, user: { ...(await mini(c, u)), online: online(u), phone: u.phone || '' }, seenUpTo: seen ? seen.x || 0 : 0,
-    items: rows.map((m) => ({ id: m.id, mine: m.from_id === c.user.id, text: m.text, kind: m.kind, at: m.at, time: fmtDateTime(m.at) })) };
+  const changed = since ? (await c.all('SELECT id, recalled FROM messages WHERE a = ? AND b = ? AND upd >= ?', a, b, since - 2)).map((x) => ({ id: x.id, recalled: !!x.recalled })) : [];
+  const items = []; for (const m of rows) items.push(await msgOut(c, m));
+  return { more: !!older, now: now(), changed, user: { ...(await mini(c, u)), online: online(u), phone: u.phone || '' }, seenUpTo: seen ? seen.x || 0 : 0, items };
 });
 R('POST', '/api/chat/:uid', async (c, p, b) => {
   const u = await chatPeer(c, p.uid); const [a, bb] = pair(c.user.id, u.id);
   const text = area(b.text, 2000); if (!text) fail('Tin nhắn trống.');
   const recent = await c.one('SELECT COUNT(*) n FROM messages WHERE from_id = ? AND at > ?', c.user.id, now() - 60);
   if (recent && recent.n >= 40) fail('Bạn gửi quá nhanh, vui lòng đợi một chút.', 429);
-  const r = await c.run("INSERT INTO messages (a, b, from_id, text, kind, at) VALUES (?, ?, ?, ?, 'text', ?)", a, bb, c.user.id, text, now());
+  const r = await c.run("INSERT INTO messages (a, b, from_id, text, kind, at) VALUES (?, ?, ?, ?, 'text', ?)", a, bb, c.user.id, await sealMsg(c, text), now());
   pushTo(c, [u.id], { title: c.user.name, body: text.length > 140 ? text.slice(0, 137) + '…' : text, url: '/app/#chat-' + c.user.id, tag: 'chat-' + c.user.id, kind: 'chat' });
-  return { id: r.meta.last_row_id, mine: true, text, kind: 'text', at: now(), time: fmtDateTime(now()) };
+  return msgOut(c, await c.one('SELECT * FROM messages WHERE id = ?', r.meta.last_row_id));
+});
+async function myMsg(c, id) {
+  const m = await c.one('SELECT * FROM messages WHERE id = ?', Number(id) || 0);
+  if (!m || (m.a !== c.user.id && m.b !== c.user.id)) fail('Không tìm thấy tin nhắn.', 404);
+  return m;
+}
+R('POST', '/api/chat/msg/:id/recall', async (c, p) => {
+  const m = await myMsg(c, p.id);
+  if (m.from_id !== c.user.id) fail('Chỉ thu hồi được tin nhắn của chính mình.', 403);
+  if (m.recalled) return { ok: true };
+  if (m.kind !== 'text') fail('Không thu hồi được mục này.');
+  if (now() - m.at >= RECALL_SECS) fail('Chỉ thu hồi được tin nhắn trong vòng 24 giờ. Anh/chị vẫn có thể xoá ở phía mình.');
+  await c.run("UPDATE messages SET recalled = 1, text = '', upd = ? WHERE id = ?", now(), m.id);
+  return { ok: true };
+});
+R('POST', '/api/chat/msg/:id/delete', async (c, p) => {
+  const m = await myMsg(c, p.id);
+  await c.run(`UPDATE messages SET ${mySide(m, c.user.id)} = 1 WHERE id = ?`, m.id);
+  await c.run('DELETE FROM messages WHERE id = ? AND del_a = 1 AND del_b = 1', m.id);
+  return { ok: true };
+});
+R('POST', '/api/chat/:uid/clear', async (c, p) => {
+  const u = await chatPeer(c, p.uid); const [a, b] = pair(c.user.id, u.id);
+  await c.run(`UPDATE messages SET ${a === c.user.id ? 'del_a' : 'del_b'} = 1 WHERE a = ? AND b = ?`, a, b);
+  await c.run('DELETE FROM messages WHERE a = ? AND b = ? AND del_a = 1 AND del_b = 1', a, b);
+  return { ok: true };
 });
 R('POST', '/api/calls', async (c, p, b) => {
   const u = await chatPeer(c, b.to);
@@ -1235,6 +1292,8 @@ R('DELETE', '/api/admin/members/:id', async (c, p) => {
   if (du && du.role === 'super') fail('Không thể xoá Admin tổng.');
   if (du && du.role === 'admin' && !c.isSuper) fail('Chỉ Admin tổng mới xoá được tài khoản Quản trị.');
   await c.run('DELETE FROM ann_receipts WHERE user_id = ?', id);
+  await c.run('DELETE FROM messages WHERE a = ? OR b = ?', id, id);
+  await c.run('DELETE FROM push_subs WHERE user_id = ?', id);
   for (const t of ['sessions', 'notices', 'wall', 'points_log', 'event_regs', 'trade_int', 'help_offers', 'story_react', 'club_members', 'dues']) await c.run(`DELETE FROM ${t} WHERE user_id = ?`, id);
   for (const t of ['trades', 'helps', 'stories', 'comments']) await c.run(`DELETE FROM ${t} WHERE user_id = ?`, id);
   await c.run('DELETE FROM users WHERE id = ?', id);

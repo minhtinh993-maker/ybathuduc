@@ -19,7 +19,7 @@
   }
   function badge() { document.querySelectorAll('[data-chatbadge]').forEach(function (b) { b.textContent = T.unread > 99 ? '99+' : (T.unread || ''); b.hidden = !T.unread; }); }
   function startPing() { if (T.ping) return; ping(); T.ping = setInterval(ping, 4000); }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) ping(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { ping(); if (T.peer) pull(); } });
 
   /* ---------- conversation list ---------- */
   function list() {
@@ -35,6 +35,7 @@
         var found = mem.filter(function (m) { return m.id !== A().C.uid && nz(m.name + ' ' + (m.company || '') + ' ' + (m.field || '')).indexOf(q) !== -1; }).slice(0, 30);
         html += '<div class="card">' + (found.length ? found.map(function (m) { return row(m, '<span class="m">' + e(m.company || '') + '</span>'); }).join('') : '<p class="empty">Không thấy hội viên nào.</p>') + '</div>';
       } else {
+        html += '<p class="m privn">🔒 Tin nhắn chỉ người gửi và người nhận xem được. Ban quản trị cũng không xem được.</p>';
         html += convs.length ? '<div class="card clist">' + convs.map(function (c) {
           var last = (c.last.mine ? 'Bạn: ' : '') + c.last.text;
           return row(c.user, '<span class="m cl-last' + (c.unread ? ' b' : '') + '">' + e(last) + '</span>', '<span class="cl-r"><span class="m">' + e(c.last.ago) + '</span>' + (c.unread ? '<span class="dotn">' + c.unread + '</span>' : '') + '</span>');
@@ -59,12 +60,12 @@
       T.user = r.user;
       var u = r.user;
       var html = '<div class="top chat-top"><div class="row" style="gap:10px">' + A().back('#chat') + '<a class="row" href="#member-' + u.id + '" style="gap:10px;flex:1;text-decoration:none;color:inherit;min-width:0"><span class="cav">' + A().av(u, 40) + (u.online ? '<i class="on"></i>' : '') + '</span><span style="min-width:0"><span class="t ellip" style="display:block">' + e(u.name) + '</span><span class="m ellip" style="display:block">' + (u.online ? 'Đang trực tuyến' : e(u.company || '')) + '</span></span></a>' +
-        '<button class="btn icon" data-a="callStart" data-v="audio" aria-label="Gọi thoại">' + ico('phone') + '</button><button class="btn icon" data-a="callStart" data-v="video" aria-label="Gọi video">' + ico('video') + '</button></div></div>' +
+        '<button class="btn icon" data-a="callStart" data-v="audio" aria-label="Gọi thoại">' + ico('phone') + '</button><button class="btn icon" data-a="callStart" data-v="video" aria-label="Gọi video">' + ico('video') + '</button><button class="btn icon" data-a="chatMenu" aria-label="Tuỳ chọn cuộc trò chuyện">⋯</button></div></div>' +
         '<div class="msgs" id="msgs" aria-live="polite"></div>' +
         '<form class="composer" data-form="chatSend"><textarea id="ctext" name="text" rows="1" maxlength="2000" placeholder="Nhập tin nhắn…" aria-label="Tin nhắn" enterkeyhint="send"></textarea><button class="btn y acc sendb" aria-label="Gửi">' + ico('send') + '</button></form>';
       A().paint(html, 'chat');
       document.getElementById('app').classList.add('in-chat');
-      T.first = r.items.length ? r.items[0].id : 0; T.more = r.more;
+      T.first = r.items.length ? r.items[0].id : 0; T.more = r.more; T.since = r.now; T.msgs = {}; r.items.forEach(function (m) { T.msgs[m.id] = m; });
       add(r.items, r.seenUpTo, true);
       moreBtn();
       document.getElementById('msgs').addEventListener('scroll', function () { if (this.scrollTop < 60) older(); }, { passive: true });
@@ -87,9 +88,9 @@
       T.first = r.items[0].id;
       var html = '', day = '';
       r.items.forEach(function (m) {
+        T.msgs[m.id] = m;
         var d = m.time.slice(0, 10); if (d !== day) { html += '<div class="mday">' + e(d) + '</div>'; day = d; }
-        html += m.kind === 'call' ? '<div class="msys" id="m' + m.id + '">' + ico('phone') + e(m.text) + ' · ' + e(m.time.slice(11)) + '</div>'
-          : '<div class="mb ' + (m.mine ? 'me' : 'them') + '" id="m' + m.id + '" data-id="' + m.id + '"><div class="bub">' + linkify(m.text) + '</div><span class="mt">' + e(m.time.slice(11)) + '</span></div>';
+        html += bubble(m);
       });
       var b = document.getElementById('morebtn'); if (b) b.remove();
       var firstDay = box.querySelector('.mday');
@@ -99,9 +100,28 @@
       box.scrollTop = box.scrollHeight - h0 + box.scrollTop;
     }).catch(function () { T.loadingOld = false; });
   }
+  function markRecalled(id) {
+    var m = T.msgs[id]; if (!m) return; m.recalled = true; m.text = ''; m.canRecall = false;
+    var el = document.getElementById('m' + id); if (el) el.outerHTML = bubble(m);
+  }
+  function sheet(html) {
+    closeSheet();
+    document.body.insertAdjacentHTML('beforeend', '<div class="msheet" id="msheet" data-a="msheetBg"><div role="dialog" aria-modal="true">' + html + '<button class="ms-i" data-a="msheetClose">Huỷ</button></div></div>');
+    var f = document.querySelector('#msheet .ms-i'); if (f) f.focus();
+  }
+  function closeSheet() { var s = document.getElementById('msheet'); if (s) s.remove(); }
+  function msgMenu(id) {
+    var m = T.msgs[id]; if (!m || m.recalled) return;
+    var left = m.canRecall ? Math.max(0, 86400 - (Math.floor(Date.now() / 1000) - m.at)) : 0;
+    sheet('<div class="ms-prev">' + e(m.text.length > 120 ? m.text.slice(0, 117) + '…' : m.text) + '</div>' +
+      '<button class="ms-i" data-a="msgCopy" data-id="' + id + '">Sao chép</button>' +
+      (m.canRecall ? '<button class="ms-i warn" data-a="msgRecall" data-id="' + id + '">Thu hồi với mọi người<small>Còn ' + Math.floor(left / 3600) + ' giờ ' + Math.floor(left % 3600 / 60) + ' phút để thu hồi</small></button>' : (m.mine ? '<div class="ms-note">Quá 24 giờ nên không thu hồi được nữa.</div>' : '')) +
+      '<button class="ms-i bad" data-a="msgDel" data-id="' + id + '">Xoá ở phía tôi<small>Người kia vẫn thấy tin nhắn này</small></button>');
+  }
+  function confirmIn(el, text) { if (el.dataset.sure) return true; el.dataset.sure = '1'; el.firstChild.textContent = text; return false; }
   function pull() {
     if (!T.peer || document.hidden) return;
-    A().api('chat/' + T.peer + '?after=' + T.last).then(function (r) { add(r.items, r.seenUpTo); }).catch(function () {});
+    A().api('chat/' + T.peer + '?after=' + T.last + '&since=' + (T.since || 0)).then(function (r) { T.since = r.now; r.items.forEach(function (m) { T.msgs[m.id] = m; }); add(r.items, r.seenUpTo); (r.changed || []).forEach(function (x) { if (x.recalled) markRecalled(x.id); }); }).catch(function () {});
   }
   function add(items, seen, first) {
     var box = document.getElementById('msgs'); if (!box) return;
@@ -113,9 +133,7 @@
       var h = document.getElementById('hello'); if (h) h.remove();
       var day = m.time.slice(0, 10);
       if (day !== prevDay) { box.insertAdjacentHTML('beforeend', '<div class="mday">' + e(day) + '</div>'); prevDay = day; }
-      box.insertAdjacentHTML('beforeend', m.kind === 'call'
-        ? '<div class="msys" id="m' + m.id + '">' + ico('phone') + e(m.text) + ' · ' + e(m.time.slice(11)) + '</div>'
-        : '<div class="mb ' + (m.mine ? 'me' : 'them') + '" id="m' + m.id + '" data-id="' + m.id + '"><div class="bub">' + linkify(m.text) + '</div><span class="mt">' + e(m.time.slice(11)) + '</span></div>');
+      box.insertAdjacentHTML('beforeend', bubble(m));
       T.last = Math.max(T.last, m.id);
     });
     box.dataset.day = prevDay;
@@ -123,12 +141,18 @@
     if (lastMine.length && seen && Number(lastMine[lastMine.length - 1].dataset.id) <= seen) lastMine[lastMine.length - 1].insertAdjacentHTML('beforeend', '<span class="seen">Đã xem</span>');
     if (first || nearBottom || items.some(function (m) { return m.mine; })) box.scrollTop = box.scrollHeight;
   }
+  function bubble(m) {
+    if (m.kind === 'call') return '<div class="msys" id="m' + m.id + '">' + ico('phone') + e(m.text) + ' · ' + e(m.time.slice(11)) + '</div>';
+    return '<div class="mb ' + (m.mine ? 'me' : 'them') + (m.recalled ? ' rc' : '') + '" id="m' + m.id + '" data-id="' + m.id + '"' + (m.canRecall ? ' data-recall="1"' : '') + '>' +
+      '<div class="bwrap"><button class="bub" data-a="msgMenu" data-id="' + m.id + '" aria-haspopup="true" aria-label="Tin nhắn, bấm để xem thao tác">' + (m.recalled ? (m.mine ? 'Bạn đã thu hồi một tin nhắn' : 'Tin nhắn đã được thu hồi') : linkify(m.text)) + '</button>' +
+      (m.recalled ? '' : '<button class="mdots" data-a="msgMenu" data-id="' + m.id + '" aria-label="Thao tác với tin nhắn">⋯</button>') + '</div><span class="mt">' + e(m.time.slice(11)) + '</span></div>';
+  }
   function linkify(t) { return e(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>'); }
   function send(f, done) {
     var t = f.elements.text, v = t.value.trim();
     if (!v) { done(); return; }
     t.value = ''; grow(t);
-    A().api('chat/' + T.peer, { method: 'POST', body: { text: v } }).then(function (m) { add([m]); done(); t.focus(); }).catch(function (x) { t.value = v; A().toast(x.message); done(); });
+    A().api('chat/' + T.peer, { method: 'POST', body: { text: v } }).then(function (m) { T.msgs[m.id] = m; add([m]); done(); t.focus(); }).catch(function (x) { t.value = v; A().toast(x.message); done(); });
   }
   function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
   function stopPoll() { if (T.poll) { clearInterval(T.poll); T.poll = null; } T.peer = 0; var a = document.getElementById('app'); if (a) a.classList.remove('in-chat'); }
@@ -306,6 +330,15 @@
       el.setAttribute('aria-pressed', off); el.innerHTML = ico(a === 'callMute' ? (off ? 'micoff' : 'mic') : (off ? 'camoff' : 'cam')) + '<span>' + (a === 'callMute' ? 'Micro' : 'Camera') + '</span>';
     }
     else if (a === 'callFlip') { ev.stopImmediatePropagation(); flip(); }
+    else if (a === 'msgMenu') { ev.preventDefault(); ev.stopImmediatePropagation(); var sel = window.getSelection && String(window.getSelection()); if (!sel) msgMenu(Number(el.dataset.id)); }
+    else if (a === 'msheetBg') { if (ev.target === el) { ev.stopImmediatePropagation(); closeSheet(); } }
+    else if (a === 'msheetClose') { ev.stopImmediatePropagation(); closeSheet(); }
+    else if (a === 'msgCopy') { ev.stopImmediatePropagation(); var mm = T.msgs[el.dataset.id]; if (mm && navigator.clipboard) navigator.clipboard.writeText(mm.text).then(function () { A().toast('Đã sao chép.'); }); closeSheet(); }
+    else if (a === 'msgRecall') { ev.stopImmediatePropagation(); if (!confirmIn(el, 'Bấm lần nữa để thu hồi')) return; A().api('chat/msg/' + el.dataset.id + '/recall', { method: 'POST' }).then(function () { markRecalled(Number(el.dataset.id)); closeSheet(); A().toast('Đã thu hồi tin nhắn.'); }).catch(function (x) { closeSheet(); A().toast(x.message); }); }
+    else if (a === 'msgDel') { ev.stopImmediatePropagation(); if (!confirmIn(el, 'Bấm lần nữa để xoá')) return; A().api('chat/msg/' + el.dataset.id + '/delete', { method: 'POST' }).then(function () { var x = document.getElementById('m' + el.dataset.id); if (x) x.remove(); delete T.msgs[el.dataset.id]; closeSheet(); A().toast('Đã xoá ở phía bạn.'); }).catch(function (x) { closeSheet(); A().toast(x.message); }); }
+    else if (a === 'chatMenu') { ev.preventDefault(); ev.stopImmediatePropagation(); sheet('<div class="ms-prev">Cuộc trò chuyện với ' + e(T.user.name) + '</div><button class="ms-i" data-a="chatGoProfile">Xem trang cá nhân</button><button class="ms-i bad" data-a="chatClear">Xoá cuộc trò chuyện ở phía tôi<small>Chỉ xoá trên tài khoản của bạn, người kia vẫn còn</small></button><div class="ms-note">Tin nhắn chỉ bạn và ' + e(A().last(T.user.name)) + ' xem được. Ban quản trị không xem được tin nhắn của hội viên.</div>'); }
+    else if (a === 'chatGoProfile') { ev.stopImmediatePropagation(); closeSheet(); location.hash = 'member-' + T.user.id; }
+    else if (a === 'chatClear') { ev.stopImmediatePropagation(); if (!confirmIn(el, 'Bấm lần nữa để xoá toàn bộ')) return; A().api('chat/' + T.user.id + '/clear', { method: 'POST' }).then(function () { closeSheet(); A().toast('Đã xoá cuộc trò chuyện ở phía bạn.'); location.hash = 'chat'; }).catch(function (x) { closeSheet(); A().toast(x.message); }); }
     else if (a === 'chatOlder') { ev.preventDefault(); ev.stopImmediatePropagation(); older(); }
   }, true);
   document.addEventListener('input', function (ev) {
@@ -314,6 +347,7 @@
     if (t.dataset && t.dataset.chatq) { clearTimeout(T.qt); T.q = t.value; T.qt = setTimeout(function () { T.focusQ = true; list(); }, 250); }
   });
   document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && document.getElementById('msheet')) { closeSheet(); return; }
     if (ev.target.id === 'ctext' && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && window.matchMedia('(min-width: 700px)').matches) { ev.preventDefault(); ev.target.form.requestSubmit(); }
     if (ev.key === 'Escape' && T.call && !T.call.pc && T.call.role === 'callee') hangup();
   });
