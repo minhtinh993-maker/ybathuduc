@@ -58,7 +58,7 @@ nav.menu a[aria-current=page]{background:var(--sky);color:var(--blue)}
 @media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* blocks */
 .grid{display:grid;gap:16px}
-.g3{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.g3{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
 .g4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;text-decoration:none;color:var(--ink);display:block}
 .sky{background:var(--sky)}
@@ -154,6 +154,18 @@ nav.menu a{padding:10px 11px}
 .mm hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 @media(max-width:700px){.mnm{display:none}.me{padding:0 6px 0 4px;min-height:38px}.mav{width:30px;height:30px}}
 .rsw{padding:10px 12px;border-radius:12px;margin:14px 0 10px}.rsw.yes{background:#E6F4EC;color:#1D6B3F}.rsw.no{background:#FDECEC;color:#9B1C1C}
+.ev2{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.evpic{position:relative}.evpic .photo{margin:0;border-radius:0;aspect-ratio:7/5}.evpic .photo img{object-fit:cover;object-position:center top}
+.evpic .date{position:absolute;left:12px;top:12px;width:62px;padding:8px 0;box-shadow:0 6px 16px -6px rgba(0,0,0,.45)}
+.evpic .date b{font-size:24px}
+.evans{position:absolute;right:10px;bottom:10px;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#E6F4EC;color:#1D6B3F}.evans.no{background:#FDECEC;color:#9B1C1C}
+.evbody{padding:16px 18px 18px}
+.feat{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);padding:0;overflow:hidden;margin-bottom:22px}
+.fpic{background:var(--sky);min-height:240px}.fpic img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}.fpic .photo{height:100%;margin:0;border-radius:0}
+.fbody{padding:24px 26px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.tag.nb{background:#FDECEC;color:#C1222A}
+.fcount{margin-top:10px;color:var(--deep)}.fcount b{font-size:30px}
+@media(max-width:760px){.feat{grid-template-columns:1fr}.fpic{min-height:0}.fpic img{aspect-ratio:16/10;height:auto}.fbody{padding:18px}}
 </style>
 </head>
 <body>
@@ -198,7 +210,7 @@ const thumbOf=n=>n.image||(n.video&&embed(n.video)&&embed(n.video).thumb)||'';
 const playBadge=n=>n.video?'<span class="pb" aria-label="Có video"></span>':'';
 const galGrid=g=>g.length?`<div class="pgal">${g.map((x,i)=>`<button class="pg" data-zoom="${i}"><img src="${esc(x)}" alt="Ảnh ${i+1}" loading="lazy"></button>`).join('')}</div>`:'';
 const empty=t=>`<div class="card sky" style="border:0;text-align:center;padding:28px"><div class="muted">${t}</div></div>`;
-const evCard=e=>{const up=e.daysTo>=0;return `<a class="card ev" href="#su-kien-${e.id}"><div class="date"><b>${esc(e.day)}</b><span>${esc(e.month)}</span></div><div><span class="tag">${esc(e.kind)}</span><h3 style="margin:8px 0 4px">${esc(e.title)}</h3><div class="muted">${esc([e.time,e.place].filter(Boolean).join(' · '))}</div>${e.seats&&up?`<div class="seat"><i style="width:${Math.min(100,Math.round(e.regd/e.seats*100))}%"></i></div><div class="muted" style="font-size:14px">${e.regd}/${e.seats} đã đăng ký · còn ${e.daysTo} ngày</div>`:`<div class="muted" style="font-size:14px;margin-top:6px">${up?(e.daysTo?'Còn '+e.daysTo+' ngày':'Hôm nay'):e.regd+' người tham gia'}</div>`}</div></a>`};
+const evCard=(e,i)=>{const up=e.daysTo>=0;return `<a class="card ev2" href="#su-kien-${e.id}"><div class="evpic">${photo(i||0,'',e.image)}<span class="date"><b>${esc(e.day)}</b><span>${esc(e.month)}</span></span>${ME&&e.answer?`<span class="evans ${e.answer}">${e.answer==='yes'?'✓ Bạn tham gia':'Bạn không tham gia'}</span>`:''}</div><div class="evbody"><span class="tag">${esc(e.kind)}</span><h3 style="margin:8px 0 4px">${esc(e.title)}</h3><div class="muted" style="font-size:15px">${esc([e.time,e.place].filter(Boolean).join(' · '))}</div>${e.seats&&up?`<div class="seat"><i style="width:${Math.min(100,Math.round(e.regd/e.seats*100))}%"></i></div><div class="muted" style="font-size:14px">${e.regd}/${e.seats} tham gia · còn ${e.daysTo} ngày</div>`:`<div class="muted" style="font-size:14px;margin-top:6px">${up?(e.daysTo?'Còn '+e.daysTo+' ngày':'Hôm nay')+(e.regd?' · '+e.regd+' tham gia':''):e.regd+' người tham gia'}</div>`}</div></a>`};
 const star=(cx,cy,R,r)=>Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;return (cx+q*Math.cos(a)).toFixed(1)+','+(cy+q*Math.sin(a)).toFixed(1)}).join(' ');
 const city=`<svg class="city" viewBox="0 0 560 420" role="img" aria-label="Minh hoạ ngôi sao đỏ của logo YBA vươn lên trên khu đô thị Thủ Đức bên sông Sài Gòn">
 <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe7f7"/><stop offset="1" stop-color="#f6f8fc"/></linearGradient>
@@ -238,7 +250,7 @@ ${SITE.partners.length?`<section class="band sky"><div class="wrap"><h2>Đối t
 'hoat-dong':()=>`<section class="band"><div class="wrap"><h1>Hoạt động</h1><p class="muted">Hình ảnh các chương trình, sự kiện của Chi hội. Bấm vào album để xem ảnh.</p>${ACT.length?`<div class="grid g3">${ACT.map((a,i)=>`<button class="card" style="text-align:left;cursor:pointer" data-album="${a.id}">${photo(i,a.photos?a.photos+' ảnh':'',thumbOf(a))}<h3 style="margin:0">${esc(a.title)}</h3><div class="muted" style="font-size:14px">${fmtD(a.date)}</div></button>`).join('')}</div>`:empty('Album ảnh hoạt động sẽ được Ban điều hành cập nhật tại đây.')}</div></section>`,
 'su-kien':()=>{const up=S.tab!=='past';const list=up?SITE.events:PAST;const f=SITE.events.find(e=>e.featured);
 return `<section class="band"><div class="wrap"><h1>Sự kiện & chương trình</h1>
-${f&&up?`<a class="card hero" href="#su-kien-${f.id}" style="color:#fff;border:0;margin-bottom:20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center"><div><span class="tag" style="background:#fff">Nổi bật</span><h2 style="margin:10px 0 6px">${esc(f.title)}</h2><div style="color:#dce9ff">${fmtD(f.date)} · ${esc(f.time)} · ${esc(f.place)}</div></div><div style="background:#fff;color:var(--deep);border-radius:16px;padding:14px 18px;text-align:center"><b style="font-size:34px;display:block;line-height:1">${f.daysTo}</b>ngày nữa</div></a>`:''}
+${f&&up?`<a class="card feat" href="#su-kien-${f.id}"><div class="fpic">${f.image?`<img src="${esc(f.image)}" alt="">`:photo(0,'','')}</div><div class="fbody"><span class="tag nb">Nổi bật</span><h2 style="margin:10px 0 8px">${esc(f.title)}</h2><div class="muted">${fmtD(f.date)}${f.time?' · '+esc(f.time):''}</div><div class="muted">${esc(f.place)}</div><div class="fcount"><b>${f.daysTo}</b> ngày nữa</div><span class="btn cta" style="margin-top:14px">Xem chi tiết${ME?' & trả lời':''}</span></div></a>`:''}
 <div class="chips"><button class="chip" data-tab="up" aria-pressed="${up}">Sắp diễn ra</button><button class="chip" data-tab="past" aria-pressed="${!up}">Đã diễn ra</button></div>${list.length?`<div class="grid g3">${list.map(evCard).join('')}</div>`:empty(up?'Chưa có sự kiện sắp tới.':'Chưa có sự kiện nào.')}</div></section>`},
 'tin-tuc':()=>`<section class="band"><div class="wrap"><h1>Tin tức</h1>${NEWS.length?`<div class="grid g3">${NEWS.map(newsCard).join('')}</div>`:empty('Tin tức sẽ được Ban điều hành cập nhật tại đây.')}</div></section>`,
 'clb':()=>`<section class="band"><div class="wrap"><h1>Câu lạc bộ</h1><p class="muted">Hội viên đăng nhập app để tham gia câu lạc bộ.</p>${SITE.clubs.length?`<div class="grid g4">${SITE.clubs.map((c,i)=>`<div class="card">${photo(i+1,'',c.image)}<h3 style="margin:0 0 4px">${esc(c.name)}</h3><div class="muted">${esc(c.schedule||c.description)}</div><div style="margin:8px 0 12px;font-weight:600">${c.members} thành viên</div><a class="btn fill" href="/app/" style="width:100%">Tham gia trong app</a></div>`).join('')}</div>`:empty('Danh sách câu lạc bộ đang được cập nhật.')}</div></section>`,

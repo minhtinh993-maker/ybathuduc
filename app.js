@@ -9,7 +9,7 @@
 
   /* ---------- utils ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function url(u) { u = String(u || ''); return /^https?:\/\//i.test(u) ? esc(u) : ''; }
+  function url(u) { u = String(u || ''); return /^https?:\/\//i.test(u) || /^\/(?!\/)/.test(u) ? esc(u) : ''; }
   function money(n) { return Number(n || 0).toLocaleString('vi-VN') + ' ₫'; }
   function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('on'); }, 3200); }
   var I = {
@@ -228,7 +228,7 @@
 
   /* ---------- events ---------- */
   function evRow(e) {
-    return '<a class="card evc" href="#event-' + e.id + '"><span class="date" style="background:' + esc(e.branch.color) + '"><span style="font-size:12px">' + esc(e.month) + '</span><b>' + esc(e.day) + '</b></span><span style="flex:1"><span class="row wrap" style="gap:6px;margin-bottom:4px"><span class="kind">' + esc(e.kind) + '</span><span class="m">' + esc(e.branch.name) + '</span></span><span class="t" style="display:block">' + esc(e.title) + '</span><span class="m" style="display:block">' + esc([e.time, e.place].filter(Boolean).join(' · ')) + '</span><span class="row" style="gap:8px;margin-top:6px">' + avs(e.going) + '<span class="m">' + e.regd + (e.seats ? '/' + e.seats : '') + ' tham gia</span>' + (e.answer === 'yes' ? '<span class="rs yes">✓ Bạn tham gia</span>' : e.answer === 'no' ? '<span class="rs no">Bạn không tham gia</span>' : (e.daysTo == null || e.daysTo >= 0 ? '<span class="rs ask">Chưa trả lời</span>' : '')) + '</span></span></a>';
+    return '<a class="card evc" href="#event-' + e.id + '">' + (e.image ? '<span class="evth" style="background-image:url(' + url(e.image) + ')"><span class="date"><span style="font-size:11px">' + esc(e.month) + '</span><b>' + esc(e.day) + '</b></span></span>' : '<span class="date" style="background:' + esc(e.branch.color) + '"><span style="font-size:12px">' + esc(e.month) + '</span><b>' + esc(e.day) + '</b></span>') + '<span style="flex:1"><span class="row wrap" style="gap:6px;margin-bottom:4px"><span class="kind">' + esc(e.kind) + '</span><span class="m">' + esc(e.branch.name) + '</span></span><span class="t" style="display:block">' + esc(e.title) + '</span><span class="m" style="display:block">' + esc([e.time, e.place].filter(Boolean).join(' · ')) + '</span><span class="row" style="gap:8px;margin-top:6px">' + avs(e.going) + '<span class="m">' + e.regd + (e.seats ? '/' + e.seats : '') + ' tham gia</span>' + (e.answer === 'yes' ? '<span class="rs yes">✓ Bạn tham gia</span>' : e.answer === 'no' ? '<span class="rs no">Bạn không tham gia</span>' : (e.daysTo == null || e.daysTo >= 0 ? '<span class="rs ask">Chưa trả lời</span>' : '')) + '</span></span></a>';
   }
   function heroStyle(img, color, pattern) {
     return img ? { cls: 'has-img', st: 'background-image:url(' + url(img) + ')' } : { cls: 'cover-pat-' + (pattern || 'wave'), st: 'background-color:' + esc(color) };
