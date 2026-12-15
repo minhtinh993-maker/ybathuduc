@@ -70,12 +70,12 @@
   }
 
   /* ---------- layout ---------- */
-  var TABS = [['home', 'Trang chủ', 'home'], ['events', 'Sự kiện', 'cal'], ['trade', 'Giao thương', 'trade'], ['help', 'Tương trợ', 'hand'], ['stories', 'Câu chuyện', 'book']];
-  var DX = [['members', 'Danh bạ hội viên', 'users'], ['notices', 'Thông báo', 'bell'], ['dues', 'Hội phí', 'dues'], ['profile', 'Trang của tôi', 'me']];
+  var TABS = [['home', 'Trang chủ', 'home'], ['events', 'Sự kiện', 'cal'], ['chat', 'Tin nhắn', 'chat'], ['trade', 'Giao thương', 'trade'], ['help', 'Tương trợ', 'hand']];
+  var DX = [['stories', 'Câu chuyện', 'book'], ['members', 'Danh bạ hội viên', 'users'], ['notices', 'Thông báo', 'bell'], ['dues', 'Hội phí', 'dues'], ['profile', 'Trang của tôi', 'me']];
   function nav(active) {
     var cur = location.hash.replace(/^#/, '').replace(/-\d+$/, '');
     var known = TABS.concat(DX).some(function (t) { return t[0] === cur; }) || /^adm/.test(cur) || /^(event|story|member)$/.test(cur);
-    var link = function (t, extra) { var on = known ? (cur === t[0] || (t[0] === 'admin' && /^adm/.test(cur)) || (cur === 'event' && t[0] === 'events') || (cur === 'story' && t[0] === 'stories') || (cur === 'member' && t[0] === 'members')) : active === t[0]; return '<a href="#' + t[0] + '"' + (on ? ' aria-current="page"' : '') + (extra ? ' class="' + extra + '"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></a>'; };
+    var link = function (t, extra) { var on = known ? (cur === t[0] || (t[0] === 'admin' && /^adm/.test(cur)) || (cur === 'event' && t[0] === 'events') || (cur === 'story' && t[0] === 'stories') || (cur === 'member' && t[0] === 'members')) : active === t[0]; return '<a href="#' + t[0] + '"' + (on ? ' aria-current="page"' : '') + (extra ? ' class="' + extra + '"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span>' + (t[0] === 'chat' ? '<em class="tbadge" data-chatbadge hidden></em>' : '') + '</a>'; };
     return '<nav class="tabs" aria-label="Menu chính"><a class="brand dx" href="/"><img src="/logo.png" alt=""><span>YBA Thủ Đức<small>YBA Connect</small></span></a>' +
       TABS.map(function (t) { return link(t); }).join('') +
       '<span class="dx sep"></span>' + DX.map(function (t) { return link(t, 'dx'); }).join('') +
@@ -129,6 +129,7 @@
     afterPaint();
   }
   function afterPaint() {
+    if (window.YBAChat) window.YBAChat.badge();
     var box = document.getElementById('qr');
     if (box && box.dataset.code) {
       if (window.qrcode) { var qr = window.qrcode(0, 'M'); qr.addData(box.dataset.code); qr.make(); box.innerHTML = qr.createSvgTag(4, 0); }
@@ -200,6 +201,7 @@
       var pct = tier.next ? Math.min(100, Math.round(h.points / tier.next * 100)) : 100;
       var html = '<div class="top"><div class="row sb"><div><small>' + esc(C.short) + '</small><h2>Chào ' + esc(last(h.hello)) + '</h2></div><div class="row" style="gap:8px">' +
         '<a class="btn icon" href="/" aria-label="Xem trang web Chi hội" title="Xem trang web Chi hội">' + ic('web') + '</a>' +
+        '<a class="btn icon bell" href="#chat" aria-label="Tin nhắn">' + ic('chat') + '<em data-chatbadge hidden></em></a>' +
         (h.manage ? '<a class="btn icon" href="#admin" aria-label="Quản trị">' + ic('gear') + '</a>' : '') + '<a class="btn icon bell" href="#notices" aria-label="Thông báo">' + ic('bell') + (h.unread ? '<em>' + h.unread + '</em>' : '') + '</a><a class="btn icon" href="#profile" aria-label="Trang của tôi" style="padding:0;overflow:hidden">' + av(h.me, 40) + '</a></div></div>' +
         (h.stories.length ? '<div class="rings">' + h.stories.map(function (s) {
           var a = s.author || {};
@@ -209,7 +211,7 @@
         '<a class="card memcard" href="#profile"><div class="row sb"><div><div class="m">Điểm kết nối · ' + esc(h.code) + '</div><div style="font-size:26px;font-weight:700;line-height:1.2">' + h.points + ' <span class="m" style="font-size:14px">điểm · hạng ' + esc(tier.name) + '</span></div></div><span class="medal">' + ic('star') + '</span></div><div class="prog"><i style="width:' + pct + '%"></i></div><div class="m" style="margin-top:6px">' + (tier.next ? 'Còn ' + (tier.next - h.points) + ' điểm lên hạng tiếp theo · ' : '') + 'giúp đỡ +20, dự sự kiện +10, câu chuyện +30</div></a>' +
         (h.dues.status !== 'paid' ? '<div class="card row sb"><div><div style="font-size:14px;font-weight:600;color:var(--warn)">' + (h.dues.status === 'claimed' ? 'Hội phí ' + h.dues.year + ': chờ xác nhận' : 'Hội phí ' + h.dues.year + ' chưa đóng') + '</div><div class="m">Thanh toán nhanh bằng VietQR</div></div><a class="btn y" href="#dues">' + (h.dues.status === 'claimed' ? 'Xem' : 'Đóng ngay') + '</a></div>' : '') +
         (cards.length ? '<div class="h3">Hôm nay dành cho bạn</div><div class="hs">' + cards.join('') + '</div>' : '') +
-        '<div class="qa"><a href="#members">' + ic('users') + 'Danh bạ</a><a href="#dues">' + ic('dues') + 'Hội phí</a><a href="#profile">' + ic('me') + 'Trang tôi</a><a href="#notices">' + ic('bell') + 'Thông báo</a></div>' +
+        '<div class="qa"><a href="#members">' + ic('users') + 'Danh bạ</a><a href="#dues">' + ic('dues') + 'Hội phí</a><a href="#profile">' + ic('me') + 'Trang tôi</a><a href="#stories">' + ic('book') + 'Câu chuyện</a></div>' +
         (h.events.length ? '<div class="h3 row sb">Sự kiện sắp tới <a class="chip" href="#events">Xem tất cả</a></div>' + h.events.map(evRow).join('') : '') +
         (h.stories.length ? '<div class="h3 row sb">Câu chuyện mới <a class="chip" href="#stories">Xem thêm</a></div>' + storyHero(h.stories[0]) : '') +
         installCard() +
@@ -411,7 +413,7 @@
       (p.slogan ? '<p class="slogan">“' + esc(p.slogan) + '”</p>' : '') +
       '<div class="chips">' + (p.field ? '<span class="badge">' + esc(p.field) + '</span>' : '') + (p.years ? '<span class="badge">Hội viên ' + p.years + ' năm</span>' : '') + p.badges.map(function (b) { return '<span class="badge">' + esc(b) + '</span>'; }).join('') + (p.points ? '<span class="badge">' + p.points + ' điểm kết nối</span>' : '') + '</div>' +
       (p.me ? '<div class="row" style="gap:8px;width:100%"><button class="btn pcb" style="flex:1" data-a="sheet" data-v="custom">Tuỳ biến trang</button><button class="btn" style="flex:1;border-color:var(--pc);color:var(--pc)" data-a="sheet" data-v="edit">Sửa thông tin</button></div>'
-        : '<div class="row" style="gap:8px;width:100%">' + (phone ? '<a class="btn pcb" style="flex:1" href="tel:' + esc(phone) + '">' + ic('phone') + 'Gọi</a><a class="btn pcb" style="flex:1" href="https://zalo.me/' + esc(phone) + '" target="_blank" rel="noopener">Zalo</a>' : '') + '<button class="btn" style="flex:1;border-color:var(--pc);color:var(--pc)" data-a="coffee" data-id="' + p.id + '" data-name="' + esc(p.name) + '">' + ic('coffee') + 'Hẹn cà phê</button></div>' +
+        : '<div class="pacts"><a class="btn pcb" href="#chat-' + p.id + '">' + ic('chat') + 'Nhắn tin</a><button class="btn pcb" data-a="callStartTo" data-v="audio" data-id="' + p.id + '">' + ic('phone') + 'Gọi</button><button class="btn pcb" data-a="callStartTo" data-v="video" data-id="' + p.id + '">' + (window.YBAChat ? window.YBAChat.ico('video') : '') + 'Gọi video</button></div><div class="row" style="gap:8px;width:100%;margin-top:8px">' + (phone ? '<a class="btn" style="flex:1;border-color:var(--pc);color:var(--pc)" href="tel:' + esc(phone) + '">Gọi số điện thoại</a><a class="btn" style="flex:1;border-color:var(--pc);color:var(--pc)" href="https://zalo.me/' + esc(phone) + '" target="_blank" rel="noopener">Zalo</a>' : '') + '<button class="btn" style="flex:1;border-color:var(--pc);color:var(--pc)" data-a="coffee" data-id="' + p.id + '" data-name="' + esc(p.name) + '">' + ic('coffee') + 'Hẹn cà phê</button></div>' +
           (phone || p.email ? '<button class="chip" data-a="vcard">Lưu danh thiếp vào danh bạ</button>' : '')) +
       '</div>';
     if (p.show.help && p.help.length) {
@@ -616,7 +618,7 @@
         p = api('events/' + f.dataset.id + '/rsvp', { method: 'POST', body: { answer: f.dataset.v, note: d.note } }).then(function () { toast('Đã gửi lời nhắn tới Ban điều hành.'); f.reset(); done(); }).catch(function (e) { toast(e.message); done(); }); break;
       case 'password':
         p = api('me/password', { method: 'POST', body: d }).then(function (r) { toast(r.message); setTimeout(function () { location.reload(); }, 900); }).catch(function (e) { toast(e.message); done(); }); break;
-      default: if (window.YBAAdmin) window.YBAAdmin.submit(k, f, d, done); else done();
+      default: if (window.YBAChat && window.YBAChat.submit(k, f, d, done)) break; if (window.YBAAdmin) window.YBAAdmin.submit(k, f, d, done); else done();
     }
   });
 
@@ -679,6 +681,7 @@
       case 'design': return scrProfile(0, 'custom');
       case 'dues': return scrDues();
       case 'notices': return scrNotices();
+      case 'chat': if (window.YBAChat) return window.YBAChat.route('chat', m[2]); return scrHome();
       case 'admin': case 'admposts': case 'admpost': case 'admann': case 'admannd': case 'admroles': case 'admmembers': case 'admdues': case 'admevents': case 'admevent': case 'admmod': case 'admsettings':
         if (window.YBAAdmin && C.admin) return window.YBAAdmin.route(m[1], m[2]);
         return scrHome();

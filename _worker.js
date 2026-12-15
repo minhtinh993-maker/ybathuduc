@@ -43,7 +43,14 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)`,
 ];
 
-const MIGRATIONS = ["ALTER TABLE posts ADD COLUMN video TEXT DEFAULT ''", "ALTER TABLE event_regs ADD COLUMN note TEXT DEFAULT ''", "CREATE TABLE IF NOT EXISTS event_decline (event_id INTEGER, user_id INTEGER, note TEXT DEFAULT '', at INTEGER, PRIMARY KEY (event_id, user_id))"];
+const MIGRATIONS = ["ALTER TABLE posts ADD COLUMN video TEXT DEFAULT ''", "ALTER TABLE event_regs ADD COLUMN note TEXT DEFAULT ''", "CREATE TABLE IF NOT EXISTS event_decline (event_id INTEGER, user_id INTEGER, note TEXT DEFAULT '', at INTEGER, PRIMARY KEY (event_id, user_id))",
+  "ALTER TABLE users ADD COLUMN last_seen INTEGER DEFAULT 0",
+  "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, a INTEGER, b INTEGER, from_id INTEGER, text TEXT, kind TEXT DEFAULT 'text', at INTEGER, read_at INTEGER)",
+  "CREATE INDEX IF NOT EXISTS idx_msg_pair ON messages(a, b, id)",
+  "CREATE INDEX IF NOT EXISTS idx_msg_b ON messages(b, read_at)",
+  "CREATE INDEX IF NOT EXISTS idx_msg_a ON messages(a, read_at)",
+  "CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY AUTOINCREMENT, caller INTEGER, callee INTEGER, kind TEXT, status TEXT DEFAULT 'ringing', offer TEXT, answer TEXT, created_at INTEGER, updated_at INTEGER, ended_by INTEGER)",
+  "CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee, status)"];
 
 const DEFAULTS = {
   org_name: 'Chi hội Doanh nhân trẻ Thủ Đức',
@@ -68,6 +75,7 @@ const DEFAULTS = {
   ]),
   address: '', phone: '', email: '', zalo: '', facebook: '', tiktok: '', youtube: '', map_url: '',
   dues_year: '', dues_amount: '0', bank_id: '', bank_acc: '', bank_holder: '',
+  turn_urls: '', turn_user: '', turn_pass: '',
   link_hours: '72', moderate_trade: '0', moderate_help: '0', moderate_story: '1',
   invite_template: 'Chào {name}, tài khoản YBA Connect – Chi hội Thủ Đức của anh/chị đã được tạo. Bấm link để kích hoạt và tự đặt mật khẩu: {link}\nLink dùng một lần, hết hạn sau {hours} giờ.',
 };
@@ -430,7 +438,7 @@ R('GET', '/api/config', async (c) => {
   const st = await c.settings();
   const users = await c.one('SELECT COUNT(*) n FROM users');
   return {
-    logged: !!c.user, uid: c.user ? c.user.id : 0, name: c.user ? c.user.name : '', admin: c.isAdmin, siteAdmin: c.isAdmin, super: c.isSuper, board: c.isBoard, role: c.user ? c.user.role : '', mustChange: !!(c.user && c.user.must_change), wpAdmin: false,
+    logged: !!c.user, uid: c.user ? c.user.id : 0, name: c.user ? c.user.name : '', admin: c.isAdmin, siteAdmin: c.isAdmin, super: c.isSuper, board: c.isBoard, role: c.user ? c.user.role : '', mustChange: !!(c.user && c.user.must_change), wpAdmin: false, ice: c.user ? await iceServers(c) : [],
     org: st.org_name, short: st.short_name, color: st.primary_color, app: c.appUrl(), branches: [b], helpCats: HELP_CATS, storyCats: STORY_CATS, kinds: KINDS,
     needSetup: !users || !users.n,
   };
@@ -588,6 +596,12 @@ R('POST', '/api/auth/setup', async (c, p, b) => {
   await c.run("INSERT OR REPLACE INTO settings (k, v) VALUES ('stat_members', ?)", String(ok));
   return { ok, errors };
 }, 'public');
+async function iceServers(c) {
+  const st = await c.settings();
+  const list = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  if (st.turn_urls) list.push({ urls: String(st.turn_urls).split(/[\s,]+/).filter(Boolean), username: st.turn_user || '', credential: st.turn_pass || '' });
+  return list;
+}
 async function insertSeed(c, m) {
   const phone = phoneNorm(m.phone);
   if (phone.length < 9) fail('SĐT không hợp lệ');
@@ -710,6 +724,106 @@ R('GET', '/api/admin/ann/:id', async (c, p) => {
 R('DELETE', '/api/admin/ann/:id', async (c, p) => {
   await c.run('DELETE FROM ann_receipts WHERE ann_id = ?', Number(p.id)); await c.run('DELETE FROM announcements WHERE id = ?', Number(p.id)); return { ok: true };
 }, 'admin');
+
+/* ---- chat 1-1 (chỉ chữ) + gọi thoại / video (WebRTC, báo hiệu qua API) ---- */
+const pair = (x, y) => (x < y ? [x, y] : [y, x]);
+const CALL_RING = 45;
+async function chatPeer(c, id) {
+  const u = await c.one('SELECT * FROM users WHERE id = ?', Number(id) || 0);
+  if (!u || u.id === c.user.id) fail('Không tìm thấy hội viên.', 404);
+  return u;
+}
+async function sysMsg(c, x, y, from, text) {
+  const [a, b] = pair(x, y);
+  await c.run("INSERT INTO messages (a, b, from_id, text, kind, at) VALUES (?, ?, ?, ?, 'call', ?)", a, b, from, text, now());
+}
+async function expireCalls(c) {
+  const old = await c.all("SELECT * FROM calls WHERE status = 'ringing' AND created_at < ?", now() - CALL_RING);
+  for (const k of old) {
+    await c.run("UPDATE calls SET status = 'missed', updated_at = ? WHERE id = ? AND status = 'ringing'", now(), k.id);
+    await sysMsg(c, k.caller, k.callee, k.caller, k.kind === 'video' ? 'Cuộc gọi video nhỡ' : 'Cuộc gọi nhỡ');
+  }
+  await c.run("UPDATE calls SET status = 'ended', updated_at = ? WHERE status = 'accepted' AND updated_at < ?", now(), now() - 4 * 3600);
+}
+const online = (u) => !!u.last_seen && now() - u.last_seen < 60;
+R('GET', '/api/ping', async (c) => {
+  const uid = c.user.id;
+  await c.run('UPDATE users SET last_seen = ? WHERE id = ?', now(), uid);
+  await expireCalls(c);
+  const un = await c.one('SELECT COUNT(*) n FROM messages WHERE (a = ? OR b = ?) AND from_id != ? AND read_at IS NULL', uid, uid, uid);
+  const inc = await c.one("SELECT * FROM calls WHERE callee = ? AND status = 'ringing' ORDER BY id DESC LIMIT 1", uid);
+  return { chat: un ? un.n : 0, call: inc ? { id: inc.id, kind: inc.kind, from: await mini(c, await c.one('SELECT * FROM users WHERE id = ?', inc.caller)) } : null };
+});
+R('GET', '/api/chat', async (c) => {
+  const uid = c.user.id;
+  const rows = await c.all(`SELECT m.* FROM messages m JOIN (SELECT a, b, MAX(id) mid FROM messages WHERE a = ? OR b = ? GROUP BY a, b) t ON m.id = t.mid ORDER BY m.id DESC LIMIT 200`, uid, uid);
+  const out = [];
+  for (const m of rows) {
+    const other = m.a === uid ? m.b : m.a;
+    const u = await c.one('SELECT * FROM users WHERE id = ?', other); if (!u) continue;
+    const un = await c.one('SELECT COUNT(*) n FROM messages WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NULL', m.a, m.b, other);
+    out.push({ user: { ...(await mini(c, u)), online: online(u) }, last: { text: m.text, kind: m.kind, mine: m.from_id === uid, ago: ago(m.at) }, unread: un ? un.n : 0 });
+  }
+  return out;
+});
+R('GET', '/api/chat/:uid', async (c, p) => {
+  const u = await chatPeer(c, p.uid); const [a, b] = pair(c.user.id, u.id);
+  const after = Number(c.url.searchParams.get('after')) || 0;
+  const rows = after ? await c.all('SELECT * FROM messages WHERE a = ? AND b = ? AND id > ? ORDER BY id LIMIT 200', a, b, after)
+    : (await c.all('SELECT * FROM messages WHERE a = ? AND b = ? ORDER BY id DESC LIMIT 80', a, b)).reverse();
+  await c.run('UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NULL', now(), a, b, u.id);
+  const seen = await c.one('SELECT MAX(id) x FROM messages WHERE a = ? AND b = ? AND from_id = ? AND read_at IS NOT NULL', a, b, c.user.id);
+  return { user: { ...(await mini(c, u)), online: online(u), phone: u.phone || '' }, seenUpTo: seen ? seen.x || 0 : 0,
+    items: rows.map((m) => ({ id: m.id, mine: m.from_id === c.user.id, text: m.text, kind: m.kind, at: m.at, time: fmtDateTime(m.at) })) };
+});
+R('POST', '/api/chat/:uid', async (c, p, b) => {
+  const u = await chatPeer(c, p.uid); const [a, bb] = pair(c.user.id, u.id);
+  const text = area(b.text, 2000); if (!text) fail('Tin nhắn trống.');
+  const recent = await c.one('SELECT COUNT(*) n FROM messages WHERE from_id = ? AND at > ?', c.user.id, now() - 60);
+  if (recent && recent.n >= 40) fail('Bạn gửi quá nhanh, vui lòng đợi một chút.', 429);
+  const r = await c.run("INSERT INTO messages (a, b, from_id, text, kind, at) VALUES (?, ?, ?, ?, 'text', ?)", a, bb, c.user.id, text, now());
+  return { id: r.meta.last_row_id, mine: true, text, kind: 'text', at: now(), time: fmtDateTime(now()) };
+});
+R('POST', '/api/calls', async (c, p, b) => {
+  const u = await chatPeer(c, b.to);
+  const offer = String(b.offer || ''); if (offer.length < 20 || offer.length > 60000) fail('Không tạo được cuộc gọi.');
+  await expireCalls(c);
+  if (await c.one("SELECT id FROM calls WHERE ((caller = ? OR callee = ?) AND status IN ('ringing','accepted'))", u.id, u.id)) fail(u.name + ' đang có cuộc gọi khác. Vui lòng thử lại sau.');
+  await c.run("UPDATE calls SET status = 'ended', updated_at = ? WHERE (caller = ? OR callee = ?) AND status IN ('ringing','accepted')", now(), c.user.id, c.user.id);
+  const r = await c.run('INSERT INTO calls (caller, callee, kind, offer, created_at, updated_at) VALUES (?,?,?,?,?,?)', c.user.id, u.id, b.kind === 'video' ? 'video' : 'audio', offer, now(), now());
+  return { id: r.meta.last_row_id, online: online(u) };
+});
+async function myCall(c, id) {
+  const k = await c.one('SELECT * FROM calls WHERE id = ?', Number(id) || 0);
+  if (!k || (k.caller !== c.user.id && k.callee !== c.user.id)) fail('Không tìm thấy cuộc gọi.', 404);
+  return k;
+}
+R('GET', '/api/calls/:id', async (c, p) => {
+  await expireCalls(c);
+  const k = await myCall(c, p.id); const me = k.caller === c.user.id;
+  const other = await c.one('SELECT * FROM users WHERE id = ?', me ? k.callee : k.caller);
+  return { id: k.id, kind: k.kind, status: k.status, role: me ? 'caller' : 'callee', offer: me ? '' : k.offer, answer: me ? k.answer || '' : '', other: await mini(c, other) };
+});
+R('POST', '/api/calls/:id/answer', async (c, p, b) => {
+  const k = await myCall(c, p.id);
+  if (k.callee !== c.user.id) fail('Không hợp lệ.', 403);
+  if (k.status !== 'ringing') fail('Cuộc gọi đã kết thúc.');
+  const ans = String(b.answer || ''); if (ans.length < 20 || ans.length > 60000) fail('Không kết nối được.');
+  await c.run("UPDATE calls SET status = 'accepted', answer = ?, updated_at = ? WHERE id = ?", ans, now(), k.id);
+  return { ok: true };
+});
+R('POST', '/api/calls/:id/end', async (c, p, b) => {
+  const k = await myCall(c, p.id);
+  if (k.status === 'ringing' || k.status === 'accepted') {
+    const st = k.status === 'ringing' ? (k.callee === c.user.id ? 'declined' : 'cancelled') : 'ended';
+    await c.run('UPDATE calls SET status = ?, ended_by = ?, updated_at = ? WHERE id = ?', st, c.user.id, now(), k.id);
+    const label = k.kind === 'video' ? 'Cuộc gọi video' : 'Cuộc gọi thoại';
+    const secs = Math.max(0, Number(b.secs) || 0);
+    const text = st === 'ended' ? label + (secs ? ' · ' + Math.floor(secs / 60) + ' phút ' + (secs % 60) + ' giây' : '') : st === 'declined' ? label + ' bị từ chối' : label + ' nhỡ';
+    await sysMsg(c, k.caller, k.callee, k.caller, text);
+  }
+  return { ok: true };
+});
 
 /* ---- members ---- */
 R('GET', '/api/members', async (c) => {
