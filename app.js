@@ -228,7 +228,7 @@
 
   /* ---------- events ---------- */
   function evRow(e) {
-    return '<a class="card evc" href="#event-' + e.id + '"><span class="date" style="background:' + esc(e.branch.color) + '"><span style="font-size:12px">' + esc(e.month) + '</span><b>' + esc(e.day) + '</b></span><span style="flex:1"><span class="row wrap" style="gap:6px;margin-bottom:4px"><span class="kind">' + esc(e.kind) + '</span><span class="m">' + esc(e.branch.name) + '</span></span><span class="t" style="display:block">' + esc(e.title) + '</span><span class="m" style="display:block">' + esc([e.time, e.place].filter(Boolean).join(' · ')) + '</span><span class="row" style="gap:8px;margin-top:6px">' + avs(e.going) + (e.mine ? '<span style="color:var(--ok);font-size:13px;font-weight:600">Bạn đã đăng ký</span>' : '<span class="m">' + e.regd + (e.seats ? '/' + e.seats : '') + ' đã đăng ký</span>') + '</span></span></a>';
+    return '<a class="card evc" href="#event-' + e.id + '"><span class="date" style="background:' + esc(e.branch.color) + '"><span style="font-size:12px">' + esc(e.month) + '</span><b>' + esc(e.day) + '</b></span><span style="flex:1"><span class="row wrap" style="gap:6px;margin-bottom:4px"><span class="kind">' + esc(e.kind) + '</span><span class="m">' + esc(e.branch.name) + '</span></span><span class="t" style="display:block">' + esc(e.title) + '</span><span class="m" style="display:block">' + esc([e.time, e.place].filter(Boolean).join(' · ')) + '</span><span class="row" style="gap:8px;margin-top:6px">' + avs(e.going) + '<span class="m">' + e.regd + (e.seats ? '/' + e.seats : '') + ' tham gia</span>' + (e.answer === 'yes' ? '<span class="rs yes">✓ Bạn tham gia</span>' : e.answer === 'no' ? '<span class="rs no">Bạn không tham gia</span>' : (e.daysTo == null || e.daysTo >= 0 ? '<span class="rs ask">Chưa trả lời</span>' : '')) + '</span></span></a>';
   }
   function heroStyle(img, color, pattern) {
     return img ? { cls: 'has-img', st: 'background-image:url(' + url(img) + ')' } : { cls: 'cover-pat-' + (pattern || 'wave'), st: 'background-color:' + esc(color) };
@@ -241,7 +241,7 @@
       var months = []; list.forEach(function (e) { if (e.ym && months.indexOf(e.ym) < 0) months.push(e.ym); });
       var kinds = []; list.forEach(function (e) { if (kinds.indexOf(e.kind) < 0) kinds.push(e.kind); });
       var shown = list.filter(function (e) {
-        return (S.evMonth === 'all' || e.ym === S.evMonth) && (S.evKind === 'all' || (S.evKind === 'mine' ? e.mine : e.kind === S.evKind));
+        return (S.evMonth === 'all' || e.ym === S.evMonth) && (S.evKind === 'all' || (S.evKind === 'mine' ? e.mine : S.evKind === 'ask' ? !e.answer : e.kind === S.evKind));
       });
       var html = '<div class="top"><small>Của chi hội và toàn hội</small><h2>Sự kiện &amp; chương trình</h2></div><div class="pad">';
       if (f) {
@@ -249,7 +249,7 @@
         html += '<a class="evhero big ' + hs.cls + '" style="' + hs.st + '" href="#event-' + f.id + '"><span class="row sb"><span class="ribbon">Nổi bật</span>' + (f.daysTo != null ? '<span class="cdn">' + (f.daysTo <= 0 ? '<b>Hôm nay</b>' : '<b>' + f.daysTo + '</b> ngày nữa') + '</span>' : '') + '</span><span><span class="cd">' + esc(f.day + ' ' + f.month + ' · ' + f.branch.name) + '</span><span style="display:block;font-size:21px;font-weight:700;line-height:1.2;margin:4px 0 8px">' + esc(f.title) + '</span><span class="row">' + avs(f.going) + '<span style="font-size:13px">' + f.regd + ' người đã đăng ký' + (f.seats ? ' · còn ' + Math.max(0, f.seats - f.regd) + ' chỗ' : '') + '</span></span></span></a>';
       }
       html += '<div class="chips" style="margin:14px 0 8px">' + [['all', 'Tất cả tháng']].concat(months.map(function (m) { return [m, 'Tháng ' + Number(m.slice(5)) + '/' + m.slice(2, 4)]; })).map(function (x) { return '<button class="chip" data-a="evMonth" data-v="' + esc(x[0]) + '" aria-pressed="' + (S.evMonth === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
-      html += '<div class="chips" style="margin-bottom:12px">' + [['all', 'Tất cả']].concat(kinds.map(function (k) { return [k, k]; })).concat([['mine', 'Đã đăng ký']]).map(function (x) { return '<button class="chip" data-a="evKind" data-v="' + esc(x[0]) + '" aria-pressed="' + (S.evKind === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+      html += '<div class="chips" style="margin-bottom:12px">' + [['all', 'Tất cả']].concat(kinds.map(function (k) { return [k, k]; })).concat([['ask', 'Chưa trả lời'], ['mine', 'Tôi tham gia']]).map(function (x) { return '<button class="chip" data-a="evKind" data-v="' + esc(x[0]) + '" aria-pressed="' + (S.evKind === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
       html += shown.length ? shown.map(evRow).join('') : '<p class="empty">' + (list.length ? 'Không có mục nào khớp bộ lọc.' : 'Chưa có sự kiện sắp tới. Ban điều hành sẽ đăng sớm!') + '</p>';
       if (past.length) {
         html += '<div class="h3">Đã diễn ra</div><div class="hs">' + past.map(function (e) {
@@ -260,19 +260,31 @@
       paint(html + '</div>', 'events');
     }).catch(fail);
   }
+  function rsvpBox(e, left, top) {
+    if (top && e.answer) return '';
+    if (!top && !e.answer) return '';
+    var full = left !== null && left <= 0 && e.answer !== 'yes';
+    var st = e.answer === 'yes' ? '<div class="rsv-st yes">✓ Bạn đã chọn <b>Tham gia</b>. Vé QR ở bên dưới.</div>' : e.answer === 'no' ? '<div class="rsv-st no">Bạn đã chọn <b>Không tham gia</b>. Ban điều hành đã nhận được.</div>' : '<div class="sec" style="margin-bottom:4px">Anh/chị có tham gia không?</div><div class="m" style="margin-bottom:10px">Chọn để Ban điều hành biết số người và chuẩn bị chu đáo.</div>';
+    return '<div class="card rsvp">' + st +
+      '<div class="rsv-b"><button class="btn big ' + (e.answer === 'yes' ? 'on yes' : 'y acc') + '" data-a="rsvp" data-v="yes" data-id="' + e.id + '" aria-pressed="' + (e.answer === 'yes') + '"' + (full ? ' disabled' : '') + '>' + ic('check') + (full ? 'Hết chỗ' : 'Tham gia') + '</button>' +
+      '<button class="btn big ' + (e.answer === 'no' ? 'on no' : 'ghost') + '" data-a="rsvp" data-v="no" data-id="' + e.id + '" aria-pressed="' + (e.answer === 'no') + '">Không tham gia</button></div>' +
+      (e.answer ? '<form class="fld rsv-note" data-form="rsvpNote" data-id="' + e.id + '" data-v="' + e.answer + '"><label for="rn">Lời nhắn cho Ban điều hành <span class="m">(không bắt buộc)</span></label><div class="row" style="gap:8px"><input id="rn" name="note" maxlength="300" placeholder="' + (e.answer === 'no' ? 'VD: Em bận công tác, hẹn dịp sau' : 'VD: Em đi cùng 1 khách') + '"><button class="btn">Gửi</button></div></form>' : '') +
+      '</div>';
+  }
   function scrEvent(id) {
     loading('events');
     api('events/' + id).then(function (e) {
       var hs = heroStyle(e.image, e.branch.color, 'wave');
       var left = e.seats ? e.seats - e.regd : null;
       var html = '<div class="evhero ' + hs.cls + '" style="' + hs.st + '"><div class="row sb">' + back('#events') + '<span class="ribbon">' + esc(e.kind) + '</span></div><div><div class="cd">' + esc(e.day + ' ' + e.month + (e.daysTo > 0 ? ' · còn ' + e.daysTo + ' ngày' : '')) + '</div><h2 style="margin:4px 0 0;font-size:22px;line-height:1.2">' + esc(e.title) + '</h2><small style="color:#e6eeff">' + esc(e.branch.name) + '</small></div></div><div class="pad">';
+      if (e.daysTo == null || e.daysTo >= 0) html += rsvpBox(e, left, true);
       if (e.mine) html += '<div class="ticket"><div class="t">Vé điện tử của bạn</div><div class="qrbox" id="qr" data-code="' + esc(e.ticket) + '" role="img" aria-label="Mã QR check-in"></div><div style="font-weight:700;letter-spacing:.05em">' + esc(e.ticket) + '</div><div class="m">Đưa mã này cho ban tổ chức khi check-in</div></div>';
       html += '<div class="card"><div class="kv">' + (e.time ? '<span>Thời gian</span><span>' + esc(e.time) + '</span>' : '') + '<span>Ngày</span><span>' + esc(e.date.split('-').reverse().join('/')) + (e.endDate ? ' – ' + esc(e.endDate.split('-').reverse().join('/')) : '') + '</span>' + (e.place ? '<span>Địa điểm</span><span>' + esc(e.place) + '</span>' : '') + (e.fee ? '<span>Phí</span><span>' + esc(e.fee) + '</span>' : '') + '</div>' +
         (e.seats ? '<div class="row sb" style="margin-top:10px"><span class="m">' + e.regd + '/' + e.seats + ' chỗ đã đăng ký</span>' + (left <= Math.max(5, e.seats * 0.15) ? '<span style="color:var(--warn);font-size:13px;font-weight:600">' + (left > 0 ? 'Sắp hết chỗ' : 'Hết chỗ') + '</span>' : '') + '</div><div class="prog"><i style="width:' + Math.min(100, Math.round(e.regd / e.seats * 100)) + '%"></i></div>' : '') + '</div>';
       if (e.going.length) html += '<div class="card"><div class="sec">Ai sẽ đi</div><div class="row">' + avs(e.going) + '<span class="m">' + esc(e.going.map(function (m) { return last(m.name); }).join(', ')) + (e.regd > e.going.length + (e.mine ? 1 : 0) ? ' và ' + (e.regd - e.going.length - (e.mine ? 1 : 0)) + ' hội viên khác' : '') + '</span></div></div>';
       if (e.agenda.length) html += '<div class="card"><div class="sec">' + (e.kind === 'Sự kiện' ? 'Diễn biến' : 'Nội dung chương trình') + '</div>' + e.agenda.map(function (a) { return '<div class="agi"><span class="adot"></span><span>' + esc(a) + '</span></div>'; }).join('') + '</div>';
       if (e.content && e.content.replace(/<[^>]+>/g, '').trim()) html += '<div class="card story">' + e.content + '</div>';
-      if (e.daysTo == null || e.daysTo >= 0) html += '<button class="btn ' + (e.mine ? 'ghost' : 'y') + ' full big" data-a="register" data-id="' + e.id + '"' + (!e.mine && left !== null && left <= 0 ? ' disabled' : '') + '>' + (e.mine ? 'Huỷ đăng ký' : 'Đăng ký tham gia · +10 điểm') + '</button>';
+      if (e.daysTo == null || e.daysTo >= 0) html += rsvpBox(e, left);
       paint(html + '<div style="height:16px"></div></div>', 'events');
     }).catch(fail);
   }
@@ -545,6 +557,7 @@
       case 'branch': S.branch = Number(v); scrMembers(); break;
       case 'sheet': var old = app.querySelector('.sheet'); if (old) old.remove(); S.sheet = { kind: v, id: id, name: el.dataset.name }; S.sheetFocus = true; app.insertAdjacentHTML('beforeend', sheetHtml()); afterPaint(); break;
       case 'coffee': S.sheet = { kind: 'coffee', id: id, name: el.dataset.name }; S.sheetFocus = true; app.insertAdjacentHTML('beforeend', sheetHtml()); afterPaint(); break;
+      case 'rsvp': el.disabled = true; api('events/' + id + '/rsvp', { method: 'POST', body: { answer: v } }).then(function (e) { toast(v === 'yes' ? 'Đã ghi nhận anh/chị tham gia. +10 điểm. Vé QR đã sẵn sàng.' : 'Đã báo Ban điều hành anh/chị không tham gia.'); scrEvent(id); }).catch(function (x) { el.disabled = false; toast(x.message); }); break;
       case 'register': el.disabled = true; api('events/' + id + '/register', { method: 'POST' }).then(function (e) { toast(e.mine ? 'Đã đăng ký! Vé QR của bạn ở đầu trang.' : 'Đã huỷ đăng ký.'); scrEvent(id); window.scrollTo(0, 0); }).catch(function (e) { el.disabled = false; toast(e.message); }); break;
       case 'interest': el.disabled = true; api('trade/' + id + '/interest', { method: 'POST' }).then(function (p) { toast(p.liked ? 'Đã báo cho người đăng. Họ sẽ liên hệ bạn.' : 'Đã bỏ quan tâm.'); scrTrade(); }).catch(function (e) { el.disabled = false; toast(e.message); }); break;
       case 'tradeDone': api('trade/' + id + '/done', { method: 'POST' }).then(function () { toast('Chúc mừng thương vụ! +30 điểm.'); scrTrade(); }).catch(function (e) { toast(e.message); }); break;
@@ -599,6 +612,8 @@
         p = api('me', { method: 'POST', body: d }).then(function (pr) { S.profile = pr; S.sheet = null; paint(wallHtml(pr), 'home'); toast('Đã lưu trang cá nhân.'); }).catch(function (e) { toast(e.message); done(); }); break;
       case 'force':
         p = api('me/password', { method: 'POST', body: d }).then(function () { C.mustChange = false; toast('Đã lưu mật khẩu mới. Chào mừng anh/chị!'); setTimeout(function () { if (nextUrl()) { var nx = nextUrl(); try { sessionStorage.removeItem('ybaNext'); } catch (e) { /* ignore */ } location.href = nx; return; } location.href = C.app + '#home'; location.reload(); }, 700); }).catch(function (e) { document.getElementById('aerr').textContent = e.message; done(); }); break;
+      case 'rsvpNote':
+        p = api('events/' + f.dataset.id + '/rsvp', { method: 'POST', body: { answer: f.dataset.v, note: d.note } }).then(function () { toast('Đã gửi lời nhắn tới Ban điều hành.'); f.reset(); done(); }).catch(function (e) { toast(e.message); done(); }); break;
       case 'password':
         p = api('me/password', { method: 'POST', body: d }).then(function (r) { toast(r.message); setTimeout(function () { location.reload(); }, 900); }).catch(function (e) { toast(e.message); done(); }); break;
       default: if (window.YBAAdmin) window.YBAAdmin.submit(k, f, d, done); else done();

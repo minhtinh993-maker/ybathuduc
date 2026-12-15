@@ -228,9 +228,9 @@
       A().paint(html, 'admin');
     }).catch(A().fail);
   }
-  function remindSheet() {
+  function remindSheet(link) {
     var a = T.ann, unread = a.people.filter(function (p) { return !p.read; });
-    var msg = 'Chào anh/chị, Chi hội Thủ Đức có thông báo mới: “' + a.title + '”. Anh/chị mở app YBA Connect để xem: ' + A().C.app;
+    var msg = link ? 'Chào anh/chị, Chi hội Thủ Đức mời anh/chị tham gia “' + a.title.replace(/^Mời tham gia: /, '') + '”. Anh/chị bấm Tham gia hoặc Không tham gia tại: ' + link : 'Chào anh/chị, Chi hội Thủ Đức có thông báo mới: “' + a.title + '”. Anh/chị mở app YBA Connect để xem: ' + A().C.app;
     T.remindMsg = msg;
     openSheet('<div class="row sb"><div class="t" style="font-size:17px">Nhắc người chưa đọc</div>' + closeBtn() + '</div><p class="m">Sao chép lời nhắn, rồi bấm Zalo hoặc Email ở từng người.</p><textarea rows="3" readonly style="width:100%">' + e(msg) + '</textarea><button class="btn y full" style="margin:8px 0" data-a="admCopyRemind">Sao chép lời nhắn</button>' +
       unread.map(function (p) { return '<div class="prow"><span style="flex:1"><span class="t" style="display:block">' + e(p.name) + '</span><span class="m">' + e(p.phone) + '</span></span><a class="btn" target="_blank" rel="noopener" href="https://zalo.me/' + e(p.phone) + '">Zalo</a>' + (p.email ? ' <a class="btn" href="mailto:' + e(p.email) + '?subject=' + encodeURIComponent('Thông báo Chi hội Thủ Đức: ' + a.title) + '&body=' + encodeURIComponent(msg) + '">Email</a>' : '') + '</div>'; }).join(''));
@@ -369,12 +369,16 @@
     A().api('admin/events/' + id).then(function (ev) {
       T.event = ev;
       var html = head(ev.title, (ev.date || '').split('-').reverse().join('/') + ' · ' + ev.branchInfo.name, '#admevents') + '<div class="pad">' +
-        '<div class="row wrap" style="gap:8px;margin-bottom:10px">' + (ev.canEdit ? '<button class="btn y" data-a="admEditEvent">Sửa</button>' : '') + '<a class="btn" href="#event-' + ev.id + '">Xem trên app</a>' + (ev.regs.length ? '<button class="btn" data-a="admExport">Tải danh sách (CSV)</button>' : '') + (ev.canEdit ? '<button class="btn ghost" data-a="admDelEvent">Xoá</button>' : '') + '</div>' +
+        '<div class="row wrap" style="gap:8px;margin-bottom:10px">' + (ev.canEdit ? '<button class="btn y" data-a="admEditEvent">Sửa</button>' : '') + '<a class="btn" href="#event-' + ev.id + '">Xem trên app</a>' + '<button class="btn" data-a="admExport">Tải danh sách Excel (CSV)</button>' + (ev.canEdit ? '<button class="btn ghost" data-a="admDelEvent">Xoá</button>' : '') + '</div>' +
         '<form class="card fld" data-form="admCheckin" data-id="' + ev.id + '"><div class="sec">Check-in</div><div class="m">Nhập mã vé trên app của hội viên (ví dụ E12-AB34CD), hoặc bấm vào tên bên dưới.</div><div class="row" style="gap:8px;margin-top:8px"><input name="code" placeholder="Mã vé" autocomplete="off" style="flex:1;text-transform:uppercase"><button class="btn y">Check-in</button></div><p class="m" id="cimsg" style="margin:8px 0 0"></p></form>' +
-        '<div class="card"><div class="row sb"><span class="sec" style="margin:0">Người đăng ký</span><span class="m">' + ev.regs.length + (ev.seats ? '/' + ev.seats : '') + ' · ' + ev.regs.filter(function (r) { return r.checked; }).length + ' đã đến</span></div>' +
+        '<div class="kpis"><div class="card"><span class="m">Tham gia</span><b style="color:var(--ok)">' + ev.regs.length + '</b></div><div class="card"><span class="m">Không tham gia</span><b style="color:var(--bad)">' + ev.declined.length + '</b></div><div class="card"><span class="m">Chưa trả lời</span><b style="color:var(--warn)">' + ev.pending.length + '</b></div><div class="card"><span class="m">Khách ngoài</span><b>' + ev.guests.length + '</b></div></div>' +
+        '<div class="chips" style="margin-bottom:10px">' + [['yes', 'Tham gia (' + ev.regs.length + ')'], ['no', 'Không tham gia (' + ev.declined.length + ')'], ['ask', 'Chưa trả lời (' + ev.pending.length + ')']].map(function (x) { return '<button class="chip" data-a="admRsvpF" data-v="' + x[0] + '" aria-pressed="' + ((T.rsvpF || 'yes') === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        ((T.rsvpF || 'yes') === 'no' ? '<div class="card">' + (ev.declined.length ? ev.declined.map(function (r) { return '<div class="prow"><span style="flex:1"><span class="t" style="display:block">' + e(r.name) + '</span><span class="m">' + e(r.phone) + ' · ' + e(r.at) + '</span>' + (r.note ? '<span class="rnote">“' + e(r.note) + '”</span>' : '') + '</span></div>'; }).join('') : '<p class="m">Chưa ai báo không tham gia.</p>') + '</div>' :
+         (T.rsvpF || 'yes') === 'ask' ? '<div class="card">' + (ev.pending.length ? '<button class="btn y full" style="margin-bottom:8px" data-a="admRsvpRemind">Nhắc ' + ev.pending.length + ' người chưa trả lời</button>' + ev.pending.map(function (r) { return '<div class="prow"><span style="flex:1"><span class="t" style="display:block">' + e(r.name) + '</span><span class="m">' + e(r.phone) + '</span></span><a class="btn" target="_blank" rel="noopener" href="https://zalo.me/' + e(r.phone) + '">Zalo</a></div>'; }).join('') : '<p class="m">Tất cả hội viên đã trả lời.</p>') + '</div>' : '') +
+        ((T.rsvpF || 'yes') !== 'yes' ? '' : '<div class="card"><div class="row sb"><span class="sec" style="margin:0">Người tham gia</span><span class="m">' + ev.regs.length + (ev.seats ? '/' + ev.seats : '') + ' · ' + ev.regs.filter(function (r) { return r.checked; }).length + ' đã đến</span></div>' +
         (ev.regs.length ? ev.regs.map(function (r) {
           return '<button class="post row" style="width:100%;border-left:0;border-right:0;border-bottom:0;background:transparent;text-align:left" data-a="admToggleIn" data-id="' + r.id + '">' + A().av(r, 36) + '<span style="flex:1"><span class="t" style="display:block;font-size:14px">' + e(r.name) + '</span><span class="m">' + e(r.phone) + ' · ' + e(r.ticket) + '</span></span>' + (r.checked ? pill('Đã đến', 'ok') : pill('Chưa đến')) + '</button>';
-        }).join('') : '<p class="m">Chưa có ai đăng ký.</p>') + '</div></div>';
+        }).join('') : '<p class="m">Chưa có ai đăng ký.</p>') + '</div>') + '</div>';
       A().paint(html, 'admin');
     }).catch(A().fail);
   }
@@ -394,10 +398,12 @@
       '<label for="ei">Ảnh bìa' + (ev.image ? ' (đang có ảnh, chọn ảnh mới để thay)' : '') + '</label><input id="ei" name="image" type="file" accept="image/*">' +
       '<label class="check"><input type="checkbox" name="featured" value="1"' + (ev.featured ? ' checked' : '') + '> Ghim làm sự kiện nổi bật</label>' +
       '<label class="check"><input type="checkbox" name="draft" value="1"' + (ev.status === 'draft' ? ' checked' : '') + '> Lưu nháp (chưa hiện trên app)</label>' +
+      '<label class="check"><input type="checkbox" name="publicReg" value="1"' + (ev.id ? (ev.publicReg ? ' checked' : '') : ' checked') + '> Cho khách ngoài đăng ký trên trang web</label>' +
+      '<label for="ean">Gửi thư mời kèm nút Tham gia / Không tham gia</label><select id="ean" name="announce"><option value="">Không gửi</option><option value="all"' + (ev.id ? '' : ' selected') + '>Gửi thông báo mời tới tất cả hội viên</option><option value="board">Chỉ gửi Ban điều hành</option></select>' +
       '<button class="btn y full big" style="margin-top:12px">' + (ev.id ? 'Lưu' : 'Đăng sự kiện') + '</button></form>';
   }
   function exportCsv(ev) {
-    var rows = [['STT', 'Họ tên', 'SĐT', 'Chi hội', 'Mã vé', 'Đã đến']].concat(ev.regs.map(function (r, i) { return [i + 1, r.name, r.phone, r.branch.name, r.ticket, r.checked ? 'x' : '']; }));
+    var rows = [['STT', 'Họ tên', 'SĐT', 'Trả lời', 'Lời nhắn', 'Mã vé', 'Đã đến']].concat(ev.regs.map(function (r, i) { return [i + 1, r.name, r.phone, 'Tham gia', r.note || '', r.ticket, r.checked ? 'x' : '']; })).concat(ev.declined.map(function (r, i) { return [ev.regs.length + i + 1, r.name, r.phone, 'Không tham gia', r.note || '', '', '']; })).concat(ev.pending.map(function (r, i) { return [ev.regs.length + ev.declined.length + i + 1, r.name, r.phone, 'Chưa trả lời', '', '', '']; }));
     var csv = '﻿' + rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'dang-ky-' + ev.id + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   }
@@ -478,6 +484,8 @@
       var id = el.dataset.id, v = el.dataset.v;
       switch (a) {
         case 'admNewMember': openSheet(memberForm()); break;
+        case 'admRsvpF': T.rsvpF = v; eventDetail(T.event.id); break;
+        case 'admRsvpRemind': var evr = T.event; T.ann = { title: 'Mời tham gia: ' + evr.title, people: evr.pending.map(function (p) { return { name: p.name, phone: p.phone, email: p.email }; }) }; remindSheet(A().C.app + '#event-' + evr.id); break;
         case 'admNewPost': T.newType = v; if (location.hash === '#admpost') postEditor(0); else location.hash = 'admpost'; break;
         case 'admPostF': T.postF = v; postsList(); break;
         case 'admPType': T.ed.type = v; document.querySelectorAll('[data-a=admPType]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.v === v); }); break;
@@ -559,6 +567,7 @@
         case 'admEvent':
           var ef = new FormData(f);
           ef.set('featured', f.featured.checked ? '1' : '');
+          ef.set('publicReg', f.publicReg.checked ? '1' : '0');
           ef.set('status', f.draft.checked ? 'draft' : 'publish'); ef.delete('draft');
           if (!f.image.files.length) ef.delete('image');
           A().api(id ? 'admin/events/' + id : 'admin/events', { method: 'POST', form: ef }).then(function (r) { closeSheet(); A().toast(id ? 'Đã lưu sự kiện.' : 'Đã đăng sự kiện. Hội viên thấy ngay trên app.'); location.hash = 'admevent-' + r.id; if (id) eventDetail(r.id); }).catch(function (x) { err(x); done(); }); break;

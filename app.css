@@ -308,3 +308,15 @@ nav.tabs a[aria-current=page] .i{background:var(--soft);border-radius:10px;paddi
 .webcard>.i{width:40px;height:40px;padding:9px;border-radius:12px;background:var(--soft);color:var(--y);box-sizing:border-box;flex:none}
 .webcard .go{font-size:26px;color:var(--muted);line-height:1}
 @media (min-width:960px){.webcard{display:none}}
+/* Tham gia / Không tham gia */
+.rsvp{border:1.5px solid var(--y)}
+.rsv-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rsv-b .btn{width:100%}
+.rsv-b .btn.on.yes{background:var(--ok);border-color:var(--ok);color:#fff}
+.rsv-b .btn.on.no{background:#fff;border-color:var(--bad);color:var(--bad)}
+.rsv-st{font-size:15px;margin-bottom:10px;padding:10px 12px;border-radius:12px}
+.rsv-st.yes{background:#E6F4EC;color:var(--ok)}.rsv-st.no{background:#FDECEC;color:var(--bad)}
+.rsv-note{margin-top:10px}.rsv-note input{flex:1}
+.rs{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}
+.rs.yes{background:#E6F4EC;color:var(--ok)}.rs.no{background:#FDECEC;color:var(--bad)}.rs.ask{background:#FFF3DC;color:var(--warn)}
+.rnote{display:block;font-size:14px;color:var(--ink);margin-top:2px;font-style:italic}

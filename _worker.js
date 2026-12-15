@@ -43,7 +43,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)`,
 ];
 
-const MIGRATIONS = ["ALTER TABLE posts ADD COLUMN video TEXT DEFAULT ''"];
+const MIGRATIONS = ["ALTER TABLE posts ADD COLUMN video TEXT DEFAULT ''", "ALTER TABLE event_regs ADD COLUMN note TEXT DEFAULT ''", "CREATE TABLE IF NOT EXISTS event_decline (event_id INTEGER, user_id INTEGER, note TEXT DEFAULT '', at INTEGER, PRIMARY KEY (event_id, user_id))"];
 
 const DEFAULTS = {
   org_name: 'Chi hội Doanh nhân trẻ Thủ Đức',
@@ -318,6 +318,7 @@ async function eventItem(c, e, detail = false) {
     id: e.id, title: e.title, date: e.date, ...dayParts(e.date), time: e.time || '', place: e.place || '', fee: e.fee || '', seats: e.seats || 0,
     kind: e.kind || 'Sự kiện', branch: b, regd: regs.length + (guests ? guests.n : 0), mine: regs.some((r) => r.user_id === uid), going,
     featured: !!e.featured, image: img(e.image_id), publicReg: !!e.public_reg,
+    answer: regs.some((r) => r.user_id === uid) ? 'yes' : uid && (await c.one('SELECT 1 x FROM event_decline WHERE event_id = ? AND user_id = ?', e.id, uid)) ? 'no' : '',
   };
   if (detail) {
     item.agenda = lines(e.agenda);
@@ -783,6 +784,25 @@ R('POST', '/api/events/:id/register', async (c, p) => {
   return eventItem(c, e, true);
 });
 
+R('POST', '/api/events/:id/rsvp', async (c, p, b) => {
+  const e = await c.one("SELECT * FROM events WHERE id = ? AND status = 'publish'", Number(p.id)); if (!e) fail('Không tìm thấy sự kiện.', 404);
+  if (e.date < today() && !(e.end_date && e.end_date >= today())) fail('Sự kiện đã diễn ra.');
+  const uid = c.user.id, note = s(b.note, 300);
+  if (b.answer === 'yes') {
+    if (!(await c.one('SELECT 1 x FROM event_regs WHERE event_id = ? AND user_id = ?', e.id, uid))) {
+      const it = await eventItem(c, e);
+      if (e.seats && it.regd >= e.seats) fail('Sự kiện đã hết chỗ.');
+      await c.run('INSERT INTO event_regs (event_id, user_id, at, note) VALUES (?, ?, ?, ?)', e.id, uid, now(), note);
+      await addPoints(c, uid, 10, 'event_' + e.id);
+    } else if (b.note !== undefined) await c.run('UPDATE event_regs SET note = ? WHERE event_id = ? AND user_id = ?', note, e.id, uid);
+    await c.run('DELETE FROM event_decline WHERE event_id = ? AND user_id = ?', e.id, uid);
+  } else if (b.answer === 'no') {
+    await c.run('DELETE FROM event_regs WHERE event_id = ? AND user_id = ?', e.id, uid);
+    await c.run('INSERT OR REPLACE INTO event_decline (event_id, user_id, note, at) VALUES (?, ?, ?, ?)', e.id, uid, note, now());
+  } else fail('Chọn Tham gia hoặc Không tham gia.');
+  return eventItem(c, e, true);
+});
+
 /* ---- trade ---- */
 R('GET', '/api/trade', async (c) => {
   const type = c.url.searchParams.get('type');
@@ -1073,8 +1093,9 @@ R('POST', '/api/admin/dues/:id', async (c, p, b) => {
 
 async function eventRow(c, e) {
   const regs = await c.one('SELECT COUNT(*) n, SUM(checked) k FROM event_regs WHERE event_id = ?', e.id);
+  const dec = await c.one('SELECT COUNT(*) n FROM event_decline WHERE event_id = ?', e.id);
   const gs = await c.one('SELECT COUNT(*) n, SUM(checked) k FROM event_guests WHERE event_id = ?', e.id);
-  return { id: e.id, title: e.title, content: e.content || '', status: e.status, image: img(e.image_id), date: e.date, end_date: e.end_date || '', time: e.time || '', place: e.place || '', fee: e.fee || '', seats: e.seats || 0, kind: e.kind, branch: 1, agenda: e.agenda || '', featured: !!e.featured, publicReg: !!e.public_reg, branchInfo: await branch(c), regd: regs.n + gs.n, checked: (regs.k || 0) + (gs.k || 0), canEdit: true };
+  return { declinedN: dec ? dec.n : 0, id: e.id, title: e.title, content: e.content || '', status: e.status, image: img(e.image_id), date: e.date, end_date: e.end_date || '', time: e.time || '', place: e.place || '', fee: e.fee || '', seats: e.seats || 0, kind: e.kind, branch: 1, agenda: e.agenda || '', featured: !!e.featured, publicReg: !!e.public_reg, branchInfo: await branch(c), regd: regs.n + gs.n, checked: (regs.k || 0) + (gs.k || 0), canEdit: true };
 }
 R('GET', '/api/admin/events', async (c) => {
   const past = c.url.searchParams.get('past');
@@ -1089,6 +1110,10 @@ R('GET', '/api/admin/events/:id', async (c, p) => {
     const u = await c.one('SELECT * FROM users WHERE id = ?', r.user_id); if (!u) continue;
     row.regs.push({ ...(await mini(c, u)), phone: u.phone || '', ticket: await ticketCode(c, e.id, u.id), checked: !!r.checked });
   }
+  for (const r of row.regs) { const x = await c.one('SELECT note, at FROM event_regs WHERE event_id = ? AND user_id = ?', e.id, r.id); r.note = (x && x.note) || ''; r.at = x ? fmtDateTime(x.at) : ''; }
+  row.declined = [];
+  for (const d of await c.all('SELECT d.*, u.name, u.phone, u.company, u.position FROM event_decline d JOIN users u ON u.id = d.user_id WHERE d.event_id = ? ORDER BY d.at', e.id)) row.declined.push({ id: d.user_id, name: d.name, phone: d.phone, company: d.company || '', position: d.position || '', note: d.note || '', at: fmtDateTime(d.at) });
+  row.pending = (await c.all('SELECT id, name, phone, company, email FROM users WHERE id NOT IN (SELECT user_id FROM event_regs WHERE event_id = ?) AND id NOT IN (SELECT user_id FROM event_decline WHERE event_id = ?) ORDER BY name', e.id, e.id)).map((u) => ({ id: u.id, name: u.name, phone: u.phone, company: u.company || '', email: u.email || '' }));
   row.guests = (await c.all('SELECT * FROM event_guests WHERE event_id = ? ORDER BY at', e.id)).map((g) => ({ id: g.id, name: g.name, phone: g.phone, email: g.email, company: g.company, checked: !!g.checked }));
   return row;
 }, 'admin');
@@ -1107,6 +1132,14 @@ async function saveEvent(c, p, b) {
     if (old && old.image_id) await delFile(c, old.image_id);
   }
   if (b.featured) await c.run('UPDATE events SET featured = 0 WHERE id != ?', eid);
+  if (b.announce && b.status !== 'draft') {
+    const ev = await c.one('SELECT * FROM events WHERE id = ?', eid);
+    const when = ev.date.split('-').reverse().join('/') + (ev.time ? ', ' + ev.time : '');
+    const body = 'Kính mời anh/chị tham dự **' + ev.title + '**.\n\nThời gian: ' + when + (ev.place ? '\nĐịa điểm: ' + ev.place : '') + (ev.fee ? '\nPhí: ' + ev.fee : '') + '\n\nAnh/chị vui lòng bấm Tham gia hoặc Không tham gia để Ban điều hành chuẩn bị: ' + c.appUrl() + '#event-' + eid;
+    const aud = b.announce === 'board' ? 'board' : 'all';
+    const r = await c.run('INSERT INTO announcements (aud, title, body, pin, by_user, at) VALUES (?,?,?,?,?,?)', aud, s('Mời tham gia: ' + ev.title, 160), body, 0, c.user.id, now());
+    await c.run(`INSERT INTO ann_receipts (ann_id, user_id) SELECT ?, id FROM users ${aud === 'board' ? "WHERE role != 'member'" : ''}`, r.meta.last_row_id);
+  }
   return eventRow(c, await c.one('SELECT * FROM events WHERE id = ?', eid));
 }
 R('POST', '/api/admin/events', saveEvent, 'admin');
